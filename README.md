@@ -1,278 +1,278 @@
-**Español** · [English](README.en.md) · [Português](README.pt.md)
+**English** · [Español](README.es.md) · [Português](README.pt.md)
 
-# Mi Portafolio: dashboard local para Bitget
+# My Portfolio: a local dashboard for Bitget
 
-App web que corre **solo en tu computadora** y muestra tus inversiones de Bitget (cuenta **Unificada / UTA**) con la **API oficial de solo lectura**. No opera, no mueve fondos y no manda tus datos a ningún servidor que no sea Bitget.
+A web app that runs **only on your computer** and shows your Bitget investments (**Unified Trading Account / UTA**) through the **official read-only API**. It never trades, never moves funds, and never sends your data anywhere except Bitget.
 
-## Qué hace
+## Features
 
-- **Dashboard spot:** una fila por activo con fecha de 1ª y última compra, cantidad, precio actual, valor y ganancia en % y en USD. El costo se calcula por **promedio ponderado** y por **FIFO** (podés ver uno, el otro o los dos). La flecha ▸ despliega cada compra y venta.
-- **Seguimiento de compra / venta:** cuánto se movió el precio desde tu última compra y tu última venta. Sirve para operar instrumentos volátiles: vender cuando sube, recomprar cuando baja y ver si cada operación te convino.
-- **Futuros** (USDT-M, USDC-M, Coin-M) y **Earn** (flexible y plazo fijo).
-- **Workspace:** ventanas arrastrables y redimensionables con gráficos de TradingView y un link para abrir cada par en Bitget.
-- **Acciones tokenizadas Reality** (rIONQ, rNVDA…), **compra rápida** e **IPO Prime**.
-- **Historial local** en SQLite: la API de Bitget solo devuelve 90 días, así que la app va guardando tus operaciones para no perderlas.
-- **Idiomas:** español, inglés y portugués, desde el menú 🌐 de arriba a la derecha.
+- **Spot dashboard:** one row per asset with first and last buy date, quantity, current price, value, and profit in % and USD. Cost is calculated with both **weighted average** and **FIFO** (show either one or both). The ▸ arrow expands every buy and sell.
+- **Buy / sell tracking:** how much the price has moved since your last buy and your last sell. It is built for trading volatile instruments: sell when the price rises, buy back when it drops, and see whether each trade paid off.
+- **Futures** (USDT-M, USDC-M, Coin-M) and **Earn** (flexible and fixed term).
+- **Workspace:** draggable, resizable windows with TradingView charts and a link to open each pair on Bitget.
+- **Reality tokenized stocks** (rIONQ, rNVDA…), **quick buy** and **IPO Prime**.
+- **Local history** in SQLite: Bitget's API only returns 90 days, so the app keeps your trades so you don't lose them.
+- **Languages:** Spanish, English and Portuguese, from the 🌐 menu at the top right.
 
 ---
 
-## Instructivo de instalación
+## Installation guide
 
-### 1. Instalar Node.js
+### 1. Install Node.js
 
-Necesitás **Node.js 22.13 o superior**. Descargalo de <https://nodejs.org> (versión LTS) e instalalo con las opciones por defecto.
+You need **Node.js 22.13 or newer**. Download the LTS version from <https://nodejs.org> and install it with the default options.
 
-Para comprobarlo, abrí una terminal (PowerShell en Windows) y ejecutá:
+To check, open a terminal (PowerShell on Windows) and run:
 
 ```powershell
 node -v
 ```
 
-Tiene que mostrar `v22.13.0` o una versión mayor.
+It should print `v22.13.0` or higher.
 
-### 2. Obtener el proyecto
+### 2. Get the project
 
-Copiá la carpeta del proyecto a tu computadora (o cloná el repositorio con git) y abrí una terminal dentro de ella.
+Copy the project folder to your computer (or clone the repository with git) and open a terminal inside it.
 
-### 3. Crear una API key de solo lectura en Bitget
+### 3. Create a read-only API key on Bitget
 
-1. Entrá a Bitget y andá a **Perfil → Gestión de API** (API Management).
-2. Creá una API key nueva, de tipo **clave generada por el sistema** (HMAC).
-3. **Passphrase:** elegí una contraseña para la key y **anotala**. Bitget no la vuelve a mostrar, y si la perdés tenés que crear otra key.
-4. **Permisos:** marcá **solo lectura**. La app necesita leer:
-   - Cuenta unificada (*UTA mgt. – read*): saldos y movimientos.
-   - Trading unificado (*UTA trade – read*): historial de órdenes y posiciones.
-   - Earn (lectura): productos de ahorro.
-   **No** actives permisos de Trade (operar) ni Withdraw (retirar).
-5. **IP (opcional, recomendado):** restringí la key a la IP pública de tu casa.
-6. Al confirmar, Bitget muestra la **API Key** y la **Secret Key**. La Secret se muestra **una sola vez**: copiala en ese momento.
+1. Log in to Bitget and go to **Profile → API Management**.
+2. Create a new API key of type **system-generated key** (HMAC).
+3. **Passphrase:** choose a password for the key and **write it down**. Bitget will not show it again, and if you lose it you must create a new key.
+4. **Permissions:** select **read-only**. The app needs to read:
+   - Unified account (*UTA mgt. – read*): balances and account records.
+   - Unified trading (*UTA trade – read*): order history and positions.
+   - Earn (read): savings products.
+   Do **not** enable Trade or Withdraw permissions.
+5. **IP (optional, recommended):** restrict the key to your home's public IP.
+6. When you confirm, Bitget shows the **API Key** and the **Secret Key**. The secret is shown **only once**, so copy it right away.
 
-> Nunca compartas estas claves ni las pegues en chats, mails o capturas de pantalla.
+> Never share these keys or paste them into chats, emails or screenshots.
 
-### 4. Configurar el archivo `.env`
+### 4. Configure the `.env` file
 
-En la carpeta del proyecto, copiá `.env.example` con el nombre `.env`:
+In the project folder, copy `.env.example` to a file named `.env`:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Abrí `.env` con un editor de texto y completalo:
+Open `.env` in a text editor and fill it in:
 
-| Variable | Obligatoria | Descripción |
+| Variable | Required | Description |
 |---|---|---|
-| `BITGET_API_KEY` | Sí | La API Key de Bitget |
-| `BITGET_API_SECRET` | Sí | La Secret Key de Bitget |
-| `BITGET_API_PASSPHRASE` | Sí | La passphrase que elegiste al crear la key |
-| `PORT` | No (3001) | Puerto local del backend |
-| `SYNC_INTERVAL_MINUTES` | No (10) | Cada cuántos minutos sincronizar aunque no tengas la app abierta |
-| `DUST_USD` | No (1) | Si lo que queda de un activo vale menos que esto en USD, se considera posición cerrada (restos que Bitget no deja vender) |
+| `BITGET_API_KEY` | Yes | Your Bitget API Key |
+| `BITGET_API_SECRET` | Yes | Your Bitget Secret Key |
+| `BITGET_API_PASSPHRASE` | Yes | The passphrase you chose when creating the key |
+| `PORT` | No (3001) | Local backend port |
+| `SYNC_INTERVAL_MINUTES` | No (10) | How often to sync even when the app is not open in the browser |
+| `DUST_USD` | No (1) | If what is left of an asset is worth less than this in USD, the position counts as closed (leftovers Bitget won't let you sell) |
 
-El archivo `.env` está en `.gitignore`: git no lo sube.
+`.env` is listed in `.gitignore`, so git never uploads it.
 
-### 5. Instalar dependencias
+### 5. Install dependencies
 
 ```powershell
 npm install
 ```
 
-### 6. Verificar la conexión
+### 6. Check the connection
 
 ```powershell
 node --import tsx server/src/check.ts
 ```
 
-Tenés que ver una lista de ✓. Si aparece un ✗, el mensaje dice qué falta: credenciales, permisos o IP no autorizada.
+You should see a list of ✓. If a ✗ appears, the message says what is missing: credentials, permissions or an unauthorized IP.
 
-### 7. Levantar la app
+### 7. Start the app
 
 ```powershell
 node scripts/dev.mjs
 ```
 
-Abrí **<http://127.0.0.1:5173>** en el navegador. Para frenar la app, presioná `Ctrl + C` en la terminal.
+Open **<http://127.0.0.1:5173>** in your browser. To stop the app, press `Ctrl + C` in the terminal.
 
-> `npm run dev` y `npm run check` hacen lo mismo. Si al correrlos la terminal no muestra nada, usá los comandos con `node` de arriba (ver *Solución de problemas*).
+> `npm run dev` and `npm run check` do the same thing. If running them prints nothing, use the `node` commands above (see *Troubleshooting*).
 
 ---
 
-## Uso
+## Usage
 
 ### Dashboard
 
-- **Tarjetas de resumen:** patrimonio total, valor en spot y ganancias realizadas y no realizadas.
-- **Tabla Spot:**
-  - El selector **Prom. ponderado / FIFO / Ambos** cambia el método de costo.
-  - **Mostrar cerradas** incluye los activos que ya vendiste.
-  - La flecha ▸ despliega el detalle de cada operación: precio, costo con comisión, cuánto queda de esa compra (FIFO) y su ganancia.
-  - Las columnas **Vs. op. anterior** y **Precio desde entonces** muestran cuánto ganaste con cada venta respecto de la compra previa, cuánto más barato recompraste, y cómo se movió el precio después.
-- **Seguimiento de compra / venta:** después de una venta, que el precio **baje** se muestra en verde (vendiste caro); si **sube**, en rojo.
-- Los iconos de cada fila abren el gráfico en el workspace, lo agregan sin cambiar de pestaña, o abren el par en Bitget.
+- **Summary cards:** total equity, spot value, and realized and unrealized profit.
+- **Spot table:**
+  - The **Weighted avg. / FIFO / Both** selector changes the cost method.
+  - **Show closed** includes assets you have already sold.
+  - The ▸ arrow expands every operation: price, cost including fees, how much of that buy remains (FIFO) and its profit.
+  - The **Vs. previous op.** and **Price since then** columns show how much each sell made compared with the previous buy, how much cheaper you bought back, and how the price moved afterwards.
+- **Buy / sell tracking:** after a sell, a price **drop** shows in green (you sold high); a **rise** shows in red.
+- The icons on each row open the chart in the workspace, add it without switching tabs, or open the pair on Bitget.
 
 ### Workspace
 
-- Agregá gráficos escribiendo un par (por ejemplo `ETHUSDT`), eligiendo Spot o Perpetuo, o con los botones de **Mis activos**.
-- Arrastrá cada ventana desde su barra superior y redimensionala desde la esquina. El layout se guarda en el navegador.
-- **Ordenar** acomoda todo en grilla.
-- Las acciones Reality se grafican con la acción subyacente (por ejemplo `IONQ`), porque TradingView no lista los pares Reality de Bitget.
+- Add charts by typing a pair (for example `ETHUSDT`) and choosing Spot or Perpetual, or with the **My assets** buttons.
+- Drag each window by its top bar and resize it from the corner. The layout is saved in the browser.
+- **Arrange** lays everything out in a grid.
+- Reality stocks are charted with the underlying stock (for example `IONQ`), because TradingView does not list Bitget's Reality pairs.
 
-### Sincronización
+### Syncing
 
-- Al arrancar, y cada vez que el dashboard se refresca (si pasó más de 1 minuto), el backend descarga las operaciones nuevas.
-- El botón **Sincronizar** fuerza la descarga al instante.
-- Todo se guarda en `data/portfolio.db`. **No borres ese archivo**: tiene el historial que Bitget ya no devuelve pasados 90 días. Para hacer un backup, copialo.
-- **Abrí la app al menos una vez cada ~89 días.** Cada sync retoma desde el anterior, así que el historial se acumula sin huecos. Si pasa más tiempo, las operaciones que ya salieron de la ventana de 90 días de Bitget no se pueden bajar por la API (sí desde la web de Bitget, como CSV).
+- On startup, and whenever the dashboard refreshes (if more than 1 minute has passed), the backend downloads new trades.
+- The **Sync** button forces a download right away.
+- Everything is stored in `data/portfolio.db`. **Don't delete this file**: it holds the history Bitget stops returning after 90 days. To back it up, copy it.
+- **Open the app at least once every ~89 days.** Each sync picks up where the last one stopped, so your history builds up with no gaps. If more time passes, trades that have left Bitget's 90-day window can no longer be downloaded through the API (you can still export them as CSV from Bitget's website).
 
-### Idioma
+### Language
 
-Menú 🌐 arriba a la derecha: **ES / EN / PT**. La elección queda guardada en el navegador.
+Use the 🌐 menu at the top right: **ES / EN / PT**. Your choice is saved in the browser.
 
 ---
 
-## Guía de indicadores: cómo leer cada dato
+## Indicator guide: how to read each number
 
-### Colores
+### Colors
 
-| Color | En general | Excepción |
+| Color | In general | Exception |
 |---|---|---|
-| 🟢 Verde | Ganancia o movimiento a favor | En "Desde la venta", verde significa que el precio **bajó** después de vender: vendiste caro |
-| 🔴 Rojo | Pérdida o movimiento en contra | En "Desde la venta", rojo significa que el precio **subió** después de vender: vendiste antes de tiempo |
-| 🟡 Ámbar | Aviso: algo no cierra del todo (saldo sin historial, conversión aproximada, error de sincronización) | — |
-| Gris | Sin datos o valor cero | — |
+| 🟢 Green | Profit or a favorable move | In "Since sell", green means the price **fell** after you sold: you sold high |
+| 🔴 Red | Loss or an unfavorable move | In "Since sell", red means the price **rose** after you sold: you sold too early |
+| 🟡 Amber | Warning: something doesn't fully add up (balance without history, approximate conversion, sync error) | — |
+| Gray | No data or zero value | — |
 
-### Tarjetas de resumen
+### Summary cards
 
-| Tarjeta | Qué significa |
+| Card | What it means |
 |---|---|
-| **Patrimonio total** | Todo lo que tenés en Bitget en USD: cuenta de trading (UTA) + cuenta Funding + Earn |
-| **Activos en spot** | Valor actual de tus activos que no son stablecoins. Abajo, cuánto tenés en stablecoins (USDT, USDC…) |
-| **P&L no realizado spot** | Cuánto ganarías o perderías si vendieras **ahora** todo lo que tenés. Cambia con el precio |
-| **P&L realizado spot** | Lo que ya ganaste o perdiste con ventas hechas. Queda fijo |
-| **Futuros / Earn** | Arriba, la ganancia no realizada de tus posiciones de futuros abiertas. Abajo, el valor en Earn y los intereses cobrados |
+| **Total equity** | Everything you hold on Bitget, in USD: trading account (UTA) + Funding account + Earn |
+| **Spot assets** | Current value of your non-stablecoin assets. Below it, how much you hold in stablecoins (USDT, USDC…) |
+| **Spot unrealized P&L** | How much you would gain or lose if you sold everything you hold **right now**. It changes with the price |
+| **Spot realized P&L** | What you have already gained or lost through completed sells. It doesn't change |
+| **Futures / Earn** | Top: unrealized profit of your open futures positions. Bottom: value held in Earn and interest received |
 
-Las tarjetas de P&L muestran el método elegido (promedio ponderado o FIFO). Con **Ambos**, el valor FIFO aparece debajo.
+The P&L cards use the selected method (weighted average or FIFO). With **Both**, the FIFO value appears underneath.
 
-### Tabla Spot (una fila por activo)
+### Spot table (one row per asset)
 
-| Columna | Qué significa |
+| Column | What it means |
 |---|---|
-| **Activo** | La moneda o acción. La etiqueta **Acción** marca las acciones tokenizadas Reality. Abajo, la variación del precio en las últimas 24 h |
-| **1ª compra / Últ. compra** | Fecha y hora de tu primera y de tu última compra de ese activo |
-| **Cantidad** | Lo que tenés hoy en todas tus cuentas. Si aparece un aviso ámbar, pasá el mouse para ver el detalle |
-| **Precio actual** | Último precio de mercado en USD |
-| **Valor** | Cantidad × precio actual |
-| **Precio prom.** | Tu costo por unidad con el método de promedio ponderado, comisiones incluidas |
-| **P&L (prom.)** | Ganancia no realizada en USD y en % con ese costo |
-| **Precio FIFO / P&L (FIFO)** | Lo mismo, pero con el costo de las compras que todavía no vendiste según FIFO |
-| **Acciones** | Abrir el gráfico en el workspace, agregarlo sin cambiar de pestaña, o abrir el par en Bitget |
+| **Asset** | The coin or stock. The **Stock** tag marks Reality tokenized stocks. Below it, the 24 h price change |
+| **First buy / Last buy** | Date and time of your first and most recent buy of that asset |
+| **Quantity** | What you hold today across all your accounts. If an amber note appears, hover over it for details |
+| **Current price** | Latest market price in USD |
+| **Value** | Quantity × current price |
+| **Avg. price** | Your cost per unit with the weighted-average method, fees included |
+| **P&L (avg.)** | Unrealized profit in USD and % at that cost |
+| **FIFO price / P&L (FIFO)** | The same, using the cost of the buys you haven't sold yet according to FIFO |
+| **Actions** | Open the chart in the workspace, add it without switching tabs, or open the pair on Bitget |
 
-**Avisos ámbar en "Cantidad":**
-- **"X sin costo":** tenés más de lo que explica tu historial de compras (depósitos, compras anteriores a la app, etc.). La ganancia se calcula solo sobre lo que tiene costo conocido.
-- **"hist: X":** según tu historial deberías tener más de lo que tenés (por un retiro, una transferencia o una comisión cobrada aparte).
-- **"Funding / Earn / Trading":** el saldo está repartido entre varias cuentas.
+**Amber notes under "Quantity":**
+- **"X no cost":** you hold more than your purchase history explains (deposits, buys from before you used the app, etc.). Profit is calculated only on the part with a known cost.
+- **"hist: X":** according to your history you should hold more than you do (because of a withdrawal, a transfer or a fee charged separately).
+- **"Funding / Earn / Trading":** the balance is spread across several accounts.
 
-**Promedio ponderado y FIFO:** solo dan distinto cuando compraste el mismo activo varias veces a precios distintos y vendiste una parte. El promedio ponderado usa el costo medio de todas tus compras. FIFO considera que vendés primero lo que compraste primero.
+**Weighted average vs. FIFO:** they only differ when you bought the same asset several times at different prices and sold part of it. Weighted average uses the mean cost of all your buys. FIFO assumes you sell what you bought first.
 
-### Detalle de operaciones (flecha ▸)
+### Operation detail (▸ arrow)
 
-Arriba se muestran el **Realizado** (por los dos métodos) y el **Costo abierto**, que es cuánto pagaste por lo que todavía tenés.
+The header shows **Realized** profit (both methods) and **Open cost**, which is what you paid for what you still hold.
 
-| Columna | Qué significa |
+| Column | What it means |
 |---|---|
-| **Fecha / Tipo** | Cuándo fue y si fue compra o venta |
-| **Par / origen** | El par operado y de dónde salió: **Spot** (libro de órdenes), **Compra rápida** (desde Funding) o **IPO Prime** |
-| **Cantidad** | Unidades compradas (netas de comisión) o vendidas |
-| **Precio ejec.** | Precio al que se ejecutó, en la moneda de cotización |
-| **Costo/unid. USD** | Lo que te costó (o te pagaron) cada unidad, comisión incluida. ≈ indica conversión aproximada a USD |
-| **Total USD / Comisión** | Monto total de la operación y la comisión pagada |
-| **Vs. op. anterior** | En una **venta**, cuánto más caro vendiste respecto de tu compra anterior: positivo es bueno. En una **compra**, cuánto más barato recompraste respecto de tu venta anterior: negativo es bueno |
-| **Precio desde entonces** | Cuánto se movió el precio desde esa operación hasta ahora |
-| **Restante (FIFO)** | Cuánto de esa compra sigue en tu poder (0 si ya la vendiste) |
-| **Ganancia** | En una compra con saldo restante, su ganancia no realizada. En una venta, la ganancia que realizaste (FIFO; pasá el mouse para ver el promedio ponderado) |
+| **Date / Type** | When it happened and whether it was a buy or a sell |
+| **Pair / source** | The pair and where the trade came from: **Spot** (order book), **Quick buy** (from Funding) or **IPO Prime** |
+| **Quantity** | Units bought (net of fees) or sold |
+| **Exec. price** | Execution price in the quote currency |
+| **Unit cost USD** | What each unit cost you (or paid you), fees included. ≈ marks an approximate USD conversion |
+| **Total USD / Fee** | Total amount of the trade and the fee paid |
+| **Vs. previous op.** | For a **sell**, how much higher you sold than your previous buy: positive is good. For a **buy**, how much cheaper you bought back than your previous sell: negative is good |
+| **Price since then** | How much the price has moved from that operation until now |
+| **Remaining (FIFO)** | How much of that buy you still hold (0 if already sold) |
+| **Profit** | For a buy with a remaining balance, its unrealized profit. For a sell, the profit you realized (FIFO; hover to see the weighted average) |
 
-### Seguimiento de compra / venta
+### Buy / sell tracking
 
-Pensado para operar en ciclos: comprar, vender en una suba, recomprar en una baja.
+Built for trading in cycles: buy, sell on a rise, buy back on a drop.
 
-| Columna | Qué significa |
+| Column | What it means |
 |---|---|
-| **Última compra** | Precio y fecha de tu compra más reciente. En negrita si fue tu última operación |
-| **Desde la compra** | Cuánto subió (verde) o bajó (rojo) el precio desde esa compra |
-| **Última venta** | Precio y fecha de tu venta más reciente |
-| **Desde la venta** | Cuánto se movió el precio desde que vendiste. **Verde = bajó** (buena venta, posible recompra más barata). **Rojo = subió** |
-| **Lectura** | Resumen según tu última operación: "Bajó X% desde tu venta", "Arriba X% desde tu compra", etc. |
-| **Realizado** | Ganancia total ya realizada con ese activo (FIFO) |
+| **Last buy** | Price and date of your most recent buy. Bold if it was your latest operation |
+| **Since buy** | How much the price has risen (green) or fallen (red) since that buy |
+| **Last sell** | Price and date of your most recent sell |
+| **Since sell** | How much the price has moved since you sold. **Green = it fell** (good sell, possible cheaper re-entry). **Red = it rose** |
+| **Reading** | Summary based on your latest operation: "Down X% since your sell", "Up X% since your buy", etc. |
+| **Realized** | Total profit already realized on that asset (FIFO) |
 
-**Ejemplo de lectura:** comprás A a 100 y vendés a 110. "Vs. op. anterior" de la venta muestra **+10%** (ganaste 10% en ese ciclo). Si después A baja a 90, "Desde la venta" muestra **−18,18%** en verde: está 18% más barato que cuando vendiste. Si recomprás a 90, esa compra muestra en "Vs. op. anterior" **−18,18%**: volviste a entrar 18% más barato que tu venta.
+**Reading example:** you buy A at 100 and sell at 110. The sell's "Vs. previous op." shows **+10%** (you made 10% on that cycle). If A then drops to 90, "Since sell" shows **−18.18%** in green: it is 18% cheaper than when you sold. If you buy back at 90, that buy shows **−18.18%** in "Vs. previous op.": you got back in 18% cheaper than your sell.
 
-La app no da recomendaciones: muestra los números para que decidas vos.
+The app makes no recommendations: it shows the numbers so you can decide.
 
-### Futuros
+### Futures
 
-| Columna | Qué significa |
+| Column | What it means |
 |---|---|
-| **Contrato** | Par, dirección (Long = apostás a la suba, Short = a la baja), apalancamiento y modo de margen (cruzado o aislado) |
-| **Apertura** | Cuándo se abrió la posición |
-| **Tamaño** | Tamaño de la posición en la moneda base |
-| **Precio entrada / Precio marca** | Tu precio promedio de entrada y el precio de referencia que Bitget usa para calcular P&L y liquidación |
-| **Liquidación** | Precio al que Bitget cerraría la posición por falta de margen. Cuanto más cerca del precio marca, más riesgo |
-| **Margen** | Garantía asignada a la posición |
-| **P&L no realizado** | Ganancia o pérdida actual de la posición, en monto y en % (la tasa de ganancia que informa Bitget) |
+| **Contract** | Pair, direction (Long = betting on a rise, Short = on a fall), leverage and margin mode (cross or isolated) |
+| **Opened** | When the position was opened |
+| **Size** | Position size in the base currency |
+| **Entry price / Mark price** | Your average entry price and the reference price Bitget uses to calculate P&L and liquidation |
+| **Liquidation** | The price at which Bitget would close the position for lack of margin. The closer it is to the mark price, the higher the risk |
+| **Margin** | Collateral allocated to the position |
+| **Unrealized P&L** | Current profit or loss of the position, as an amount and as a % (the profit rate Bitget reports) |
 
-En el detalle (▸) aparecen el P&L ya realizado de la posición, el funding acumulado (pagos periódicos entre longs y shorts) y cada ejecución.
+The detail (▸) shows the position's realized P&L, accumulated funding (periodic payments between longs and shorts) and every execution.
 
 ### Earn
 
-| Columna | Qué significa |
+| Column | What it means |
 |---|---|
-| **Tipo** | Flexible (podés rescatar cuando quieras) o plazo fijo |
-| **Cantidad / Valor** | Cuánto tenés depositado y su valor en USD |
-| **APY actual** | Rendimiento anual estimado |
-| **Interés ayer / Interés total** | Lo que ganaste ayer y desde que suscribiste |
+| **Type** | Flexible (redeem anytime) or fixed term |
+| **Amount / Value** | How much you have deposited and its value in USD |
+| **Current APY** | Estimated annual yield |
+| **Yesterday's interest / Total interest** | What you earned yesterday and since you subscribed |
 
 ---
 
-## Cómo se calculan los números
+## How the numbers are calculated
 
-- Las compras salen de dos fuentes:
-  - Los **fills del libro de órdenes spot**.
-  - Los **movimientos de la cuenta Funding** (compra rápida, convert, acciones Reality e IPO Prime). Cada uno se empareja con su pago en stablecoin.
-- Las ejecuciones de una misma orden cuentan como una sola compra, con su precio promedio.
-- **Comisiones:** si se cobran en la moneda comprada, reducen la cantidad recibida. Si se cobran en otra moneda (USDT, BGB), se suman al costo.
-- USDT, USDC y otras stablecoins se toman como 1 USD. En pares con otra cotización (por ejemplo ETH/BTC), la conversión usa el precio actual y se marca con ≈.
-- **Promedio ponderado:** las ventas no cambian el costo unitario del resto.
-- **FIFO:** cada venta consume primero las compras más antiguas.
-- Si tenés más saldo del que explica el historial (depósitos, compras de hace más de 90 días, etc.), se indica como "sin costo" y la ganancia se calcula solo sobre lo registrado.
+- Purchases come from two sources:
+  - **Spot order-book fills**.
+  - **Funding account records** (quick buy, convert, Reality stocks and IPO Prime). Each one is matched with its stablecoin payment.
+- Executions of the same order count as a single buy at their average price.
+- **Fees:** if charged in the coin you bought, they reduce the quantity received. If charged in another coin (USDT, BGB), they are added to the cost.
+- USDT, USDC and other stablecoins count as 1 USD. For pairs quoted in something else (for example ETH/BTC), the conversion uses the current price and is marked with ≈.
+- **Weighted average:** sells don't change the unit cost of what remains.
+- **FIFO:** each sell consumes the oldest buys first.
+- If you hold more than your history explains (deposits, buys older than 90 days, etc.), the extra is shown as "no cost" and profit is calculated only on recorded buys.
 
 ---
 
-## Solución de problemas
+## Troubleshooting
 
-| Problema | Solución |
+| Problem | Solution |
 |---|---|
-| `npm run …` no muestra nada y termina | Tu terminal no tiene definida la variable `ComSpec`. Usá `node scripts/dev.mjs` y `node --import tsx server/src/check.ts`, o abrí una terminal nueva de PowerShell. |
-| "Faltan variables en el archivo .env" | Revisá que `.env` exista en la carpeta raíz y que las tres variables `BITGET_…` estén completas. |
-| ✗ en la verificación con error de firma o de key | Revisá que key, secret y passphrase sean de la misma API key y no tengan espacios. Si restringiste por IP, verificá que tu IP pública no haya cambiado. |
-| ✗ con error de permisos | La key necesita lectura de cuenta unificada, de trading unificado y de Earn. |
-| Una compra nueva no aparece | Esperá 1 minuto o tocá **Sincronizar**. |
-| Un activo vendido sigue figurando en cartera | Seguramente quedó un resto mínimo. Ajustá `DUST_USD` en `.env` y reiniciá la app. |
-| El gráfico no carga | TradingView necesita conexión a internet. Algunos símbolos poco comunes no existen en TradingView. |
+| `npm run …` prints nothing and exits | Your terminal is missing the `ComSpec` environment variable. Use `node scripts/dev.mjs` and `node --import tsx server/src/check.ts`, or open a new PowerShell window. |
+| "Missing variables in the .env file" | Make sure `.env` exists in the root folder and all three `BITGET_…` variables are filled in. |
+| ✗ in the check with a signature or key error | Make sure the key, secret and passphrase belong to the same API key and contain no spaces. If you restricted by IP, check that your public IP hasn't changed. |
+| ✗ with a permissions error | The key needs read access to the unified account, unified trading and Earn. |
+| A new buy doesn't show up | Wait 1 minute or click **Sync**. |
+| A sold asset still shows as held | There is probably a tiny leftover. Adjust `DUST_USD` in `.env` and restart the app. |
+| The chart doesn't load | TradingView needs an internet connection. Some uncommon symbols don't exist on TradingView. |
 
 ---
 
-## Seguridad
+## Security
 
-- El backend escucha solo en `127.0.0.1`: no es accesible desde otras computadoras de tu red.
-- Usá siempre una API key **de solo lectura** y, si podés, restringida por IP.
-- Tus claves están solo en `.env`, que git no sube.
+- The backend only listens on `127.0.0.1`, so other computers on your network can't reach it.
+- Always use a **read-only** API key, restricted by IP if you can.
+- Your keys live only in `.env`, which git doesn't upload.
 
-## Estructura del proyecto
+## Project structure
 
 ```
-server/   Backend (Fastify + TypeScript): cliente firmado de la API v3 de Bitget, sincronización a SQLite y cálculos
-web/      Frontend (React + Vite + Tailwind): dashboard, workspace e idiomas (web/src/i18n.tsx)
-scripts/  dev.mjs, que levanta backend y frontend juntos
-data/     Base SQLite local (no se sube a git)
+server/   Backend (Fastify + TypeScript): signed Bitget API v3 client, SQLite sync and calculations
+web/      Frontend (React + Vite + Tailwind): dashboard, workspace and translations (web/src/i18n.tsx)
+scripts/  dev.mjs, which starts backend and frontend together
+data/     Local SQLite database (not committed to git)
 ```
 
-Para agregar o corregir textos, editá los diccionarios en `web/src/i18n.tsx`. El español es la referencia, y el inglés y el portugués tienen que tener exactamente las mismas claves (TypeScript lo verifica).
+To add or fix text, edit the dictionaries in `web/src/i18n.tsx`. Spanish is the reference, and English and Portuguese must have exactly the same keys (TypeScript checks this).

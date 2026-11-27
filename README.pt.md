@@ -1,4 +1,4 @@
-[Español](README.md) · [English](README.en.md) · **Português**
+[English](README.md) · [Español](README.es.md) · **Português**
 
 # Meu Portfólio: dashboard local para a Bitget
 
