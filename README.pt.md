@@ -2,6 +2,10 @@
 
 # Meu Portfólio: dashboard local para a Bitget
 
+[![Me pague um café no cafecito.app](https://cdn.cafecito.app/imgs/buttons/button_5.svg)](https://cafecito.app/juanig88)
+
+Se este repositório te ajudou, você pode me pagar um café em [cafecito.app/juanig88](https://cafecito.app/juanig88). Isso me ajuda muito a continuar pesquisando e compartilhando o que aprendo.
+
 App web que roda **só no seu computador** e mostra seus investimentos na Bitget (**Conta Unificada / UTA**) usando a **API oficial somente leitura**. Ele não opera, não movimenta fundos e não envia seus dados para nenhum servidor além da Bitget.
 
 ## O que faz
