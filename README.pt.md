@@ -286,10 +286,9 @@ No detalhe (▸) aparecem o P&L já realizado da posição, o funding acumulado 
 
 | Contador | O que significa |
 |---|---|
-| **Recuperado com lucros realizados e juros** | Lucro spot já realizado vendendo (FIFO, com taxas) + PnL de futuros fechados menos taxas + juros do Earn. **Só isso desconta da perda.** O dinheiro que você deposita não conta como "recuperado" |
+| **Recuperado: lucros realizados + não realizados** | O número grande é o total: realizado + não realizado. A barra o divide em duas cores: **verde = realizado** (lucro spot já garantido vendendo, FIFO com taxas, + PnL de futuros fechados menos taxas + juros do Earn; fica fixo) e **amarelo = não realizado**. Passe o mouse em cada cor (ou na legenda) para vê-la separadamente. O dinheiro que você deposita não conta como "recuperado". **Falta recuperar** usa o total; entre parênteses, o que faltaria contando só o que você vendeu |
 | **Falta recuperar** | Perda − recuperado |
-| **Não realizado (se vendesse hoje)** | Lucro do que você ainda tem (spot FIFO + futuros abertos). Muda com o preço e **não** conta como recuperado até você vender. Na barra é o trecho violeta depois do verde (realizado) |
-| **Consolidado** | Realizado + não realizado: o que você teria recuperado se vendesse tudo hoje, e o que faltaria. Quando alcança a perda, o cartão avisa |
+| **Não realizado (se vendesse hoje)** | Lucro do que você ainda tem (spot FIFO + futuros abertos). Muda com o preço e pode ficar negativo. Só fica garantido quando você vende. Quando realizado + não realizado alcança a perda, o cartão avisa que vendendo tudo hoje você a recuperaria por completo |
 | **Carteira vs. o que você perdeu** (informativo) | Valor atual da carteira contra a perda, contando o dinheiro que você vai depositando. Embaixo: aportes líquidos (depósitos − saques na Bitget) e ganho total (carteira − aportes, realizado e não realizado) |
 | **Aportes por mês** | Depósitos e saques na Bitget de cada mês, contra sua meta mensal (✓ = cumprida). Não conta transferências entre suas próprias contas da Bitget |
 | **Projeção** | Meses até que (a) os lucros cubram a perda e (b) a carteira valha o que você perdeu, supondo que você aporta sua meta mensal e que a carteira rende todo mês o % que você digita. É uma conta, não uma previsão: os rendimentos reais variam e podem ser negativos |

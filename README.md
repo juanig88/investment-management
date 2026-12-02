@@ -286,10 +286,9 @@ The detail (▸) shows the position's realized P&L, accumulated funding (periodi
 
 | Counter | What it means |
 |---|---|
-| **Recovered with realized profits and interest** | Spot profit already realized by selling (FIFO, after fees) + closed futures P&L minus fees + Earn interest. **Only this counts toward the loss.** Money you deposit is not "recovered" |
+| **Recovered: realized + unrealized profits** | The big number is the total: realized + unrealized. The bar splits it in two colors: **green = realized** (spot profit already locked in by selling, FIFO after fees, + closed futures P&L minus fees + Earn interest; it stays fixed) and **yellow = unrealized**. Hover a color (or its legend entry) to see that part on its own. Money you deposit is not "recovered". **Left to recover** uses the total; in brackets, what would be left counting only what you sold |
 | **Left to recover** | Loss − recovered |
-| **Unrealized (if you sold today)** | Profit on what you still hold (spot FIFO + open futures). It moves with the price and is **not** counted as recovered until you sell. In the bar it's the violet segment after the green (realized) one |
-| **Consolidated** | Realized + unrealized: what you would have recovered if you sold everything today, and what would be left. When it reaches the loss, the card says so |
+| **Unrealized (if you sold today)** | Profit on what you still hold (spot FIFO + open futures). It moves with the price and can turn negative. It is only locked in when you sell. When realized + unrealized reaches the loss, the card tells you that selling everything today would recover it all |
 | **Portfolio vs. what you lost** (informational) | Current portfolio value against the loss, including the money you keep depositing. Below: net contributions (Bitget deposits − withdrawals) and total gain (portfolio − contributions, realized and unrealized) |
 | **Contributions by month** | Bitget deposits and withdrawals per month, against your monthly goal (✓ = reached). Transfers between your own Bitget accounts are not counted |
 | **Projection** | Months until (a) profits cover the loss and (b) the portfolio is worth the loss, assuming you contribute your monthly goal and the portfolio returns the monthly % you type in, every month. It is arithmetic, not a forecast: real returns vary and can be negative |

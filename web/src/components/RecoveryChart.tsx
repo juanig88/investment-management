@@ -12,8 +12,8 @@ export const RC_SERIES = {
   equityUsd: { color: '#3987e5', label: 'rcSeriesEquity' },
   contributionsUsd: { color: '#d95926', label: 'rcSeriesContrib' },
   recoveredUsd: { color: '#199e70', label: 'rcSeriesRecovered' },
-  consolidatedUsd: { color: '#c98500', label: 'rcSeriesConsolidated' },
-  unrealizedUsd: { color: '#9085e9', label: 'rcSeriesUnrealized' },
+  consolidatedUsd: { color: '#9085e9', label: 'rcSeriesConsolidated' },
+  unrealizedUsd: { color: '#c98500', label: 'rcSeriesUnrealized' },
 } satisfies Record<string, { color: string; label: DictKey }>;
 export type SeriesKey = keyof typeof RC_SERIES;
 type ValueKey = Exclude<keyof RecoveryPoint, 'day'> & SeriesKey;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pencil, Target } from 'lucide-react';
 import type { Recovery, RecoverySettings } from '../types';
 import { fetchRecovery, saveRecoverySettings } from '../api';
@@ -112,38 +112,23 @@ export default function RecoveryView() {
       {data.configured && (
         <>
           <section className="grid gap-3 lg:grid-cols-3">
-            {/* 1) Recuperado con ganancias: lo único que descuenta de la pérdida */}
+            {/* 1) Recuperado: total (realizado + no realizado), con el desglose en la barra */}
             <div className="rounded-xl border border-line bg-panel p-5 lg:col-span-2">
-              <div className="text-xs text-muted">{t('rcRecoveredTitle')}</div>
+              <div className="text-xs text-muted">{t('rcTotalTitle')}</div>
               <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="num text-3xl font-semibold text-up">{usd(data.recovered.totalUsd)}</span>
+                <span className={`num text-3xl font-semibold ${data.consolidatedUsd < 0 ? 'text-down' : 'text-up'}`}>{usd(data.consolidatedUsd)}</span>
                 <span className="num text-sm text-muted">
-                  {t('rcOf', { v: usd(data.lossUsd) })} · <b className="text-text">{pct(data.recoveredPct).replace('+', '')}</b>
+                  {t('rcOf', { v: usd(data.lossUsd) })} · <b className="text-text">{pct(data.consolidatedPct).replace('+', '')}</b>
                 </span>
               </div>
               <SplitBar loss={data.lossUsd} realized={data.recovered.totalUsd} unrealized={data.unrealizedUsd} />
-              <div className="num mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <span>
-                  {t('rcRemaining')} <b>{usd(data.remainingUsd)}</b>
-                </span>
-                <span className="text-muted">
-                  {t('rcUnrealizedLabel')}{' '}
-                  <b className={data.unrealizedUsd < 0 ? 'text-down' : 'text-text'}>{usd(data.unrealizedUsd, true)}</b>
-                </span>
+              <div className="num mt-3 text-sm">
+                {t('rcRemaining')} <b>{usd(data.remainingConsolidatedUsd)}</b>
+                <span className="ml-2 text-xs text-muted">{t('rcRemainingRealizedOnly', { v: usd(data.remainingUsd) })}</span>
               </div>
-              <div className="num mt-3 rounded-lg border border-line bg-bg/40 px-3 py-2 text-sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3 rounded" style={{ background: RC_SERIES.consolidatedUsd.color }} />
-                  {t('rcConsolidatedLabel')}
-                </span>{' '}
-                <b className={data.consolidatedUsd < 0 ? 'text-down' : 'text-text'}>{usd(data.consolidatedUsd)}</b>{' '}
-                <span className="text-muted">
-                  ({pct(data.consolidatedPct).replace('+', '')}) · {t('rcRemaining')} {usd(data.remainingConsolidatedUsd)}
-                </span>
-                {data.lossUsd > 0 && data.consolidatedUsd >= data.lossUsd && (
-                  <div className="mt-1 text-xs font-medium text-up">{t('rcConsolidatedReached')}</div>
-                )}
-              </div>
+              {data.lossUsd > 0 && data.consolidatedUsd >= data.lossUsd && (
+                <div className="mt-2 rounded-md bg-up/10 px-3 py-1.5 text-xs font-medium text-up">{t('rcConsolidatedReached')}</div>
+              )}
               <div className="num mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
                 <span>
                   {t('rcSrcSpot')} <b className="text-text">{usd(data.recovered.spotUsd, true)}</b>
@@ -155,7 +140,7 @@ export default function RecoveryView() {
                   {t('rcSrcEarn')} <b className="text-text">{usd(data.recovered.earnUsd, true)}</b>
                 </span>
               </div>
-              <p className="mt-2 text-[11px] text-muted">{t('rcRecoveredHint')}</p>
+              <p className="mt-2 text-[11px] text-muted">{t('rcTotalHint')}</p>
             </div>
 
             {/* 2) Informativo: la cartera contando la plata que vas ingresando */}
@@ -303,27 +288,93 @@ function duration(t: ReturnType<typeof useI18n>['t'], months: number): string {
 }
 
 /**
- * Barra de la pérdida a recuperar: tramo realizado (asegurado) + tramo no realizado (si vendieras hoy).
- * Si lo no realizado es negativo, se muestra solo lo realizado y el texto lo explica.
+ * Barra de la pérdida a recuperar en dos tramos: realizado (asegurado) y no realizado (si vendieras hoy).
+ * Cada tramo tiene un ancho mínimo para que se vea aunque sea chico, y al pasar el mouse (o con foco) muestra su monto.
+ * Colores validados con el validador de dataviz sobre el fondo de la barra (#262a33).
  */
+const BAR_REALIZED = '#199e70';
+const BAR_UNREALIZED = '#c98500';
+// Ancho mínimo de cada tramo en px: con montos chicos frente a la pérdida, igual se ven y se pueden señalar
+const MIN_SEG_PX = 14;
+
 function SplitBar({ loss, realized, unrealized }: { loss: number; realized: number; unrealized: number }) {
   const { t } = useI18n();
-  const clamp = (v: number) => Math.max(0, Math.min(1, v));
-  const r = loss > 0 ? clamp(realized / loss) : 0;
-  const u = loss > 0 && unrealized > 0 ? clamp((realized + unrealized) / loss) - r : 0;
+  const [hover, setHover] = useState<'realized' | 'unrealized' | null>(null);
+  // Centro (px) del tramo señalado, medido en pantalla para ubicar el tooltip encima
+  const [tipX, setTipX] = useState(0);
+  const segRefs = useRef<Partial<Record<'realized' | 'unrealized', HTMLDivElement | null>>>({});
+  const point = (key: 'realized' | 'unrealized', el: HTMLElement) => {
+    setHover(key);
+    setTipX(el.offsetLeft + el.offsetWidth / 2);
+  };
+  const share = (v: number) => (loss > 0 ? Math.max(0, Math.min(1, v / loss)) * 100 : 0);
+  const rW = realized > 0 ? share(realized) : 0;
+  const uW = unrealized > 0 ? Math.min(share(unrealized), 100 - rW) : 0;
+
+  const segs = [
+    { key: 'realized' as const, width: rW, show: realized > 0, color: BAR_REALIZED, label: t('rcBarRealized'), value: realized },
+    { key: 'unrealized' as const, width: uW, show: unrealized > 0, color: BAR_UNREALIZED, label: t('rcBarUnrealized'), value: unrealized },
+  ];
+  const tip = segs.find((s) => s.key === hover);
+
+  const detail = (v: number) => `${usd(v, true)}${loss > 0 ? ` · ${pct(v / loss).replace('+', '')} ${t('rcOfLoss')}` : ''}`;
+
   return (
     <div className="mt-3">
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-line">
-        {r > 0 && <div className="h-full rounded-l-full bg-up" style={{ width: `${r * 100}%` }} title={t('rcSeriesRecovered')} />}
-        {u > 0 && <div className="h-full rounded-r-full" style={{ width: `${u * 100}%`, background: RC_SERIES.unrealizedUsd.color }} title={t('rcSeriesUnrealized')} />}
+      <div className="relative">
+        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full bg-line">
+          {segs.map((s) =>
+            s.show ? (
+              <div
+                key={s.key}
+                ref={(el) => {
+                  segRefs.current[s.key] = el;
+                }}
+                tabIndex={0}
+                aria-label={`${s.label}: ${detail(s.value)}`}
+                onPointerEnter={(e) => point(s.key, e.currentTarget)}
+                onPointerLeave={() => setHover(null)}
+                onFocus={(e) => point(s.key, e.currentTarget)}
+                onBlur={() => setHover(null)}
+                className={`h-full cursor-help outline-none transition-opacity first:rounded-l-full last:rounded-r-full ${
+                  hover && hover !== s.key ? 'opacity-50' : ''
+                }`}
+                style={{ width: `${s.width}%`, minWidth: MIN_SEG_PX, flexShrink: 0, background: s.color }}
+              />
+            ) : null,
+          )}
+        </div>
+        {tip && (
+          <div
+            className="pointer-events-none absolute top-full z-10 mt-2 whitespace-nowrap rounded-md border border-line bg-panel-2 px-3 py-2 text-xs shadow-lg shadow-black/40"
+            // Cerca del borde izquierdo el tooltip arranca en el tramo en vez de centrarse, para no salirse de la tarjeta
+            style={{ left: tipX, transform: tipX < 110 ? 'translateX(-12px)' : 'translateX(-50%)' }}
+          >
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: tip.color }} />
+              <span className="text-muted">{tip.label}</span>
+            </div>
+            <div className="num mt-0.5 font-semibold">{detail(tip.value)}</div>
+          </div>
+        )}
       </div>
-      <div className="mt-1.5 flex flex-wrap gap-x-4 text-[11px] text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-up" /> {t('rcBarRealized')}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm" style={{ background: RC_SERIES.unrealizedUsd.color }} /> {t('rcBarUnrealized')}
-        </span>
+      {/* Leyenda con montos: también resalta el tramo al pasar el mouse */}
+      <div className="num mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+        {segs.map((s) => (
+          <span
+            key={s.key}
+            onPointerEnter={() => {
+              const el = segRefs.current[s.key];
+              if (el) point(s.key, el);
+            }}
+            onPointerLeave={() => setHover(null)}
+            className="inline-flex cursor-default items-center gap-1.5 text-muted"
+          >
+            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
+            {s.label}
+            <b className={s.value < 0 ? 'text-down' : 'text-text'}>{usd(s.value, true)}</b>
+          </span>
+        ))}
       </div>
     </div>
   );

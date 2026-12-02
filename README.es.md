@@ -286,10 +286,9 @@ En el detalle (▸) aparecen el P&L ya realizado de la posición, el funding acu
 
 | Contador | Qué significa |
 |---|---|
-| **Recuperado con ganancias realizadas e intereses** | Ganancia spot ya realizada vendiendo (FIFO, con comisiones) + PnL de futuros cerrados menos comisiones + intereses de Earn. **Solo esto descuenta de la pérdida.** La plata que depositás no cuenta como "recuperada" |
+| **Recuperado: ganancias realizadas + no realizadas** | El número grande es el total: realizado + no realizado. La barra lo separa en dos colores: **verde = realizado** (ganancia spot ya asegurada vendiendo, FIFO con comisiones, + PnL de futuros cerrados menos comisiones + intereses de Earn; queda fijo) y **amarillo = no realizado**. Pasá el mouse por cada color (o por su leyenda) para verlo por separado. La plata que depositás no cuenta como "recuperada". **Falta recuperar** usa el total; entre paréntesis, lo que faltaría contando solo lo vendido |
 | **Falta recuperar** | Pérdida − recuperado |
-| **No realizado (si vendieras hoy)** | Ganancia de lo que todavía tenés (spot FIFO + futuros abiertos). Se mueve con el precio y **no** cuenta como recuperado hasta que vendas. En la barra es el tramo violeta después del verde (realizado) |
-| **Consolidado** | Realizado + no realizado: lo que habrías recuperado si vendieras todo hoy, y lo que faltaría. Cuando alcanza la pérdida, la tarjeta lo avisa |
+| **No realizado (si vendieras hoy)** | Ganancia de lo que todavía tenés (spot FIFO + futuros abiertos). Se mueve con el precio y puede quedar negativa. Recién queda asegurada cuando vendés. Cuando realizado + no realizado alcanza la pérdida, la tarjeta te avisa que vendiendo todo hoy la recuperarías completa |
 | **Cartera vs. lo perdido** (informativo) | Valor actual de la cartera contra la pérdida, contando la plata que vas ingresando. Abajo: aportes netos (depósitos − retiros en Bitget) y ganancia total (cartera − aportes, realizada y no realizada) |
 | **Aportes por mes** | Depósitos y retiros de Bitget de cada mes, contra tu meta mensual (✓ = cumplida). No cuenta los pases entre tus propias cuentas de Bitget |
 | **Proyección** | Meses hasta que (a) las ganancias cubren la pérdida y (b) la cartera vale lo que perdiste, suponiendo que aportás tu meta mensual y que la cartera rinde todos los meses el % que escribís. Es una cuenta, no una predicción: los rendimientos reales varían y pueden ser negativos |
