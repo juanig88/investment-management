@@ -288,14 +288,18 @@ En el detalle (▸) aparecen el P&L ya realizado de la posición, el funding acu
 |---|---|
 | **Recuperado con ganancias realizadas e intereses** | Ganancia spot ya realizada vendiendo (FIFO, con comisiones) + PnL de futuros cerrados menos comisiones + intereses de Earn. **Solo esto descuenta de la pérdida.** La plata que depositás no cuenta como "recuperada" |
 | **Falta recuperar** | Pérdida − recuperado |
+| **No realizado (si vendieras hoy)** | Ganancia de lo que todavía tenés (spot FIFO + futuros abiertos). Se mueve con el precio y **no** cuenta como recuperado hasta que vendas. En la barra es el tramo violeta después del verde (realizado) |
+| **Consolidado** | Realizado + no realizado: lo que habrías recuperado si vendieras todo hoy, y lo que faltaría. Cuando alcanza la pérdida, la tarjeta lo avisa |
 | **Cartera vs. lo perdido** (informativo) | Valor actual de la cartera contra la pérdida, contando la plata que vas ingresando. Abajo: aportes netos (depósitos − retiros en Bitget) y ganancia total (cartera − aportes, realizada y no realizada) |
 | **Aportes por mes** | Depósitos y retiros de Bitget de cada mes, contra tu meta mensual (✓ = cumplida). No cuenta los pases entre tus propias cuentas de Bitget |
 | **Proyección** | Meses hasta que (a) las ganancias cubren la pérdida y (b) la cartera vale lo que perdiste, suponiendo que aportás tu meta mensual y que la cartera rinde todos los meses el % que escribís. Es una cuenta, no una predicción: los rendimientos reales varían y pueden ser negativos |
 | **Evolución** | Gráfico día a día de aportes netos, valor de la cartera y recuperado, con la pérdida como línea punteada. **Ver como tabla** muestra los mismos valores |
+| **Ganancia no realizada** (gráfico) | Ganancia no realizada día a día. Puede quedar por debajo de cero |
+| **Ganancia consolidada** (gráfico) | Consolidado vs. realizado, día a día: la distancia entre las dos líneas es la ganancia no realizada |
 
 **Ejemplo:** perdiste 1.000 (depositaste 1.500, retiraste 450 y quedaron 50). Después ganás 30 vendiendo con ganancia: "Recuperado" muestra 30 de 1.000 (3%) y faltan 970. Si además depositás 200, "Cartera vs. lo perdido" sube 200, pero "Recuperado" sigue en 30.
 
-- Aportes y recuperado se arman con todo el historial local. Bitget no da el valor histórico de la cartera, así que la línea de cartera empieza el primer día que corre esta versión de la app y suma una foto por día.
+- Aportes y recuperado se arman con todo el historial local. Bitget no da el valor histórico de la cartera, así que la línea de cartera empieza el primer día que corre esta versión de la app y suma una foto por día. Lo mismo pasa con las líneas de no realizado y consolidado.
 - Los intereses de Earn se suman en el último día del gráfico, porque Bitget los informa como total acumulado y no por pago.
 
 ## Cómo se calculan los números

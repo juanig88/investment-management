@@ -5,7 +5,7 @@ import { fetchRecovery, saveRecoverySettings } from '../api';
 import { date, pct, usd } from '../format';
 import { getLocale, useI18n } from '../i18n';
 import { Section } from './ui';
-import RecoveryChart from './RecoveryChart';
+import RecoveryChart, { RC_SERIES } from './RecoveryChart';
 
 const REFRESH_MS = 30_000;
 const MAX_MONTHS = 600;
@@ -75,6 +75,7 @@ export default function RecoveryView() {
   const thisMonth = data.months[0];
   const monthPct = s.monthlyGoal > 0 && thisMonth ? thisMonth.netUsd / s.monthlyGoal : null;
   const equityPct = data.lossUsd > 0 && data.equityUsd != null ? data.equityUsd / data.lossUsd : null;
+  const fewSnaps = data.series.filter((p) => p.equityUsd != null).length < 3;
   const proj =
     data.configured && data.equityUsd != null
       ? project({ equity: data.equityUsd, recovered: data.recovered.totalUsd, loss: data.lossUsd, monthly: s.monthlyGoal, rate: s.projectedMonthlyRate })
@@ -120,9 +121,28 @@ export default function RecoveryView() {
                   {t('rcOf', { v: usd(data.lossUsd) })} · <b className="text-text">{pct(data.recoveredPct).replace('+', '')}</b>
                 </span>
               </div>
-              <Bar value={data.recoveredPct} color="bg-up" />
-              <div className="num mt-2 text-sm">
-                {t('rcRemaining')} <b>{usd(data.remainingUsd)}</b>
+              <SplitBar loss={data.lossUsd} realized={data.recovered.totalUsd} unrealized={data.unrealizedUsd} />
+              <div className="num mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                <span>
+                  {t('rcRemaining')} <b>{usd(data.remainingUsd)}</b>
+                </span>
+                <span className="text-muted">
+                  {t('rcUnrealizedLabel')}{' '}
+                  <b className={data.unrealizedUsd < 0 ? 'text-down' : 'text-text'}>{usd(data.unrealizedUsd, true)}</b>
+                </span>
+              </div>
+              <div className="num mt-3 rounded-lg border border-line bg-bg/40 px-3 py-2 text-sm">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-0.5 w-3 rounded" style={{ background: RC_SERIES.consolidatedUsd.color }} />
+                  {t('rcConsolidatedLabel')}
+                </span>{' '}
+                <b className={data.consolidatedUsd < 0 ? 'text-down' : 'text-text'}>{usd(data.consolidatedUsd)}</b>{' '}
+                <span className="text-muted">
+                  ({pct(data.consolidatedPct).replace('+', '')}) · {t('rcRemaining')} {usd(data.remainingConsolidatedUsd)}
+                </span>
+                {data.lossUsd > 0 && data.consolidatedUsd >= data.lossUsd && (
+                  <div className="mt-1 text-xs font-medium text-up">{t('rcConsolidatedReached')}</div>
+                )}
               </div>
               <div className="num mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
                 <span>
@@ -239,9 +259,27 @@ export default function RecoveryView() {
 
           <Section title={t('rcChartTitle')} subtitle={t('rcChartSubtitle')}>
             <div className="p-4">
-              <RecoveryChart points={data.series} goal={data.lossUsd} />
+              <RecoveryChart
+                points={data.series}
+                series={['equityUsd', 'contributionsUsd', 'recoveredUsd']}
+                goal={data.lossUsd}
+                note={fewSnaps ? t('rcEquityNote') : undefined}
+              />
             </div>
           </Section>
+
+          <section className="grid gap-3 xl:grid-cols-2">
+            <Section title={t('rcChartUnrealTitle')} subtitle={t('rcChartUnrealSubtitle')}>
+              <div className="p-4">
+                <RecoveryChart points={data.series} series={['unrealizedUsd']} note={fewSnaps ? t('rcSnapNote') : undefined} />
+              </div>
+            </Section>
+            <Section title={t('rcChartConsTitle')} subtitle={t('rcChartConsSubtitle')}>
+              <div className="p-4">
+                <RecoveryChart points={data.series} series={['consolidatedUsd', 'recoveredUsd']} note={fewSnaps ? t('rcSnapNote') : undefined} />
+              </div>
+            </Section>
+          </section>
 
           {data.contributions.unpricedCoins.length > 0 && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-300">
@@ -262,6 +300,33 @@ function duration(t: ReturnType<typeof useI18n>['t'], months: number): string {
   if (y) parts.push(t(y === 1 ? 'rcYear' : 'rcYears', { n: y }));
   if (m) parts.push(t(m === 1 ? 'rcMonth' : 'rcMonths', { n: m }));
   return parts.join(t('rcAnd'));
+}
+
+/**
+ * Barra de la pérdida a recuperar: tramo realizado (asegurado) + tramo no realizado (si vendieras hoy).
+ * Si lo no realizado es negativo, se muestra solo lo realizado y el texto lo explica.
+ */
+function SplitBar({ loss, realized, unrealized }: { loss: number; realized: number; unrealized: number }) {
+  const { t } = useI18n();
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  const r = loss > 0 ? clamp(realized / loss) : 0;
+  const u = loss > 0 && unrealized > 0 ? clamp((realized + unrealized) / loss) - r : 0;
+  return (
+    <div className="mt-3">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-line">
+        {r > 0 && <div className="h-full rounded-l-full bg-up" style={{ width: `${r * 100}%` }} title={t('rcSeriesRecovered')} />}
+        {u > 0 && <div className="h-full rounded-r-full" style={{ width: `${u * 100}%`, background: RC_SERIES.unrealizedUsd.color }} title={t('rcSeriesUnrealized')} />}
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-x-4 text-[11px] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2 w-2 rounded-sm bg-up" /> {t('rcBarRealized')}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2 w-2 rounded-sm" style={{ background: RC_SERIES.unrealizedUsd.color }} /> {t('rcBarUnrealized')}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 function Bar({ value, color }: { value: number | null; color: string }) {

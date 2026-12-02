@@ -60,8 +60,11 @@ export interface RecoveryPoint {
   day: string; // YYYY-MM-DD
   contributionsUsd: number;
   recoveredUsd: number;
-  /** Solo hay valor de cartera en los días en que la app tomó una foto */
+  /** Solo hay valor de cartera y ganancia no realizada en los días en que la app tomó una foto */
   equityUsd: number | null;
+  unrealizedUsd: number | null;
+  /** Realizado + no realizado (lo recuperado si vendieras todo ese día) */
+  consolidatedUsd: number | null;
 }
 
 export interface Recovery {
@@ -71,6 +74,12 @@ export interface Recovery {
   recovered: { spotUsd: number; futuresUsd: number; earnUsd: number; totalUsd: number };
   remainingUsd: number;
   recoveredPct: number | null;
+  /** Ganancia no realizada: spot (FIFO, lotes con historial) + futuros abiertos */
+  unrealizedUsd: number;
+  /** Realizado + no realizado: lo recuperado si vendieras todo hoy */
+  consolidatedUsd: number;
+  consolidatedPct: number | null;
+  remainingConsolidatedUsd: number;
   equityUsd: number | null;
   contributions: { depositsUsd: number; withdrawalsUsd: number; netUsd: number; since: number | null; unpricedCoins: string[] };
   /** Cartera − aportes netos (ganancia o pérdida total, realizada y no realizada) */
@@ -96,10 +105,14 @@ db.exec(`
     recovered_usd     REAL NOT NULL
   );
 `);
+// Columna agregada después: las bases que ya existen la reciben con ALTER TABLE (las fotos viejas quedan en NULL)
+if (!(db.prepare('PRAGMA table_info(recovery_snapshots)').all() as { name: string }[]).some((c) => c.name === 'unrealized_usd')) {
+  db.exec('ALTER TABLE recovery_snapshots ADD COLUMN unrealized_usd REAL');
+}
 const upsertSnapshot = db.prepare(`
-  INSERT INTO recovery_snapshots (day, ts, equity_usd, contributions_usd, recovered_usd) VALUES (?, ?, ?, ?, ?)
+  INSERT INTO recovery_snapshots (day, ts, equity_usd, contributions_usd, recovered_usd, unrealized_usd) VALUES (?, ?, ?, ?, ?, ?)
   ON CONFLICT(day) DO UPDATE SET ts = excluded.ts, equity_usd = excluded.equity_usd,
-    contributions_usd = excluded.contributions_usd, recovered_usd = excluded.recovered_usd
+    contributions_usd = excluded.contributions_usd, recovered_usd = excluded.recovered_usd, unrealized_usd = excluded.unrealized_usd
 `);
 
 /** Ganancia realizada de futuros = PnL de cierre − comisiones (en USD, monedas de margen estables). */
@@ -132,6 +145,9 @@ export function buildRecovery(p: Portfolio): Recovery {
   const fut = futuresRealized();
   const earnUsd = p.summary.earnProfitUsd;
   const totalUsd = spotUsd + fut.total + earnUsd;
+  // Mismo criterio que las tarjetas del dashboard (FIFO)
+  const unrealizedUsd = p.summary.spotUnrealisedFifoUsd + p.summary.futuresUnrealisedUsd;
+  const consolidatedUsd = totalUsd + unrealizedUsd;
 
   // Aportes: depósitos y retiros de Bitget (no incluye pases entre tus cuentas de Bitget)
   const priceOf = new Map(p.spot.map((s) => [s.coin.toUpperCase(), s.price]));
@@ -166,11 +182,13 @@ export function buildRecovery(p: Portfolio): Recovery {
   const months = [...byMonth.values()].sort((a, b) => b.month.localeCompare(a.month));
 
   const equityUsd = p.summary.totalUsd;
-  if (equityUsd != null) upsertSnapshot.run(dayKey(now), now, equityUsd, netUsd, totalUsd);
+  if (equityUsd != null) upsertSnapshot.run(dayKey(now), now, equityUsd, netUsd, totalUsd, unrealizedUsd);
 
   // Serie diaria desde el primer movimiento: aportes y realizado salen del historial; la cartera, de las fotos diarias
   const snaps = new Map(
-    (db.prepare('SELECT day, equity_usd FROM recovery_snapshots').all() as { day: string; equity_usd: number }[]).map((r) => [r.day, r.equity_usd]),
+    (db.prepare('SELECT day, equity_usd, unrealized_usd FROM recovery_snapshots').all() as { day: string; equity_usd: number; unrealized_usd: number | null }[]).map(
+      (r) => [r.day, r],
+    ),
   );
   const realizedEvents = [...spotEvents, ...fut.events].sort((a, b) => a.ts - b.ts);
   const firstTs = Math.min(flows[0]?.ts ?? now, realizedEvents[0]?.ts ?? now);
@@ -188,12 +206,17 @@ export function buildRecovery(p: Portfolio): Recovery {
     while (ri < realizedEvents.length && realizedEvents[ri].ts < end.getTime()) realized += realizedEvents[ri++].usd;
     const day = dayKey(d.getTime());
     const isToday = day === dayKey(now);
+    // Los intereses de Earn no tienen fecha por pago: se suman en el último punto
+    const recoveredUsd = isToday ? realized + earnUsd : realized;
+    const snap = snaps.get(day);
+    const unrealized = snap?.unrealized_usd ?? null;
     series.push({
       day,
       contributionsUsd: contrib,
-      // Los intereses de Earn no tienen fecha por pago: se suman en el último punto
-      recoveredUsd: isToday ? realized + earnUsd : realized,
-      equityUsd: snaps.get(day) ?? null,
+      recoveredUsd,
+      equityUsd: snap?.equity_usd ?? null,
+      unrealizedUsd: unrealized,
+      consolidatedUsd: unrealized != null ? recoveredUsd + unrealized : null,
     });
   }
 
@@ -204,6 +227,10 @@ export function buildRecovery(p: Portfolio): Recovery {
     recovered: { spotUsd, futuresUsd: fut.total, earnUsd, totalUsd },
     remainingUsd: Math.max(lossUsd - totalUsd, 0),
     recoveredPct: lossUsd > 0 ? totalUsd / lossUsd : null,
+    unrealizedUsd,
+    consolidatedUsd,
+    consolidatedPct: lossUsd > 0 ? consolidatedUsd / lossUsd : null,
+    remainingConsolidatedUsd: Math.max(lossUsd - consolidatedUsd, 0),
     equityUsd,
     contributions: { depositsUsd, withdrawalsUsd, netUsd, since: flows[0]?.ts ?? null, unpricedCoins: [...unpriced] },
     totalGainUsd: equityUsd != null ? equityUsd - netUsd : null,

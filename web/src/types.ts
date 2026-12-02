@@ -231,6 +231,8 @@ export interface RecoveryPoint {
   contributionsUsd: number;
   recoveredUsd: number;
   equityUsd: number | null;
+  unrealizedUsd: number | null;
+  consolidatedUsd: number | null;
 }
 export interface Recovery {
   settings: RecoverySettings;
@@ -239,6 +241,10 @@ export interface Recovery {
   recovered: { spotUsd: number; futuresUsd: number; earnUsd: number; totalUsd: number };
   remainingUsd: number;
   recoveredPct: number | null;
+  unrealizedUsd: number;
+  consolidatedUsd: number;
+  consolidatedPct: number | null;
+  remainingConsolidatedUsd: number;
   equityUsd: number | null;
   contributions: { depositsUsd: number; withdrawalsUsd: number; netUsd: number; since: number | null; unpricedCoins: string[] };
   totalGainUsd: number | null;

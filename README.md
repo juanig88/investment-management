@@ -288,14 +288,18 @@ The detail (▸) shows the position's realized P&L, accumulated funding (periodi
 |---|---|
 | **Recovered with realized profits and interest** | Spot profit already realized by selling (FIFO, after fees) + closed futures P&L minus fees + Earn interest. **Only this counts toward the loss.** Money you deposit is not "recovered" |
 | **Left to recover** | Loss − recovered |
+| **Unrealized (if you sold today)** | Profit on what you still hold (spot FIFO + open futures). It moves with the price and is **not** counted as recovered until you sell. In the bar it's the violet segment after the green (realized) one |
+| **Consolidated** | Realized + unrealized: what you would have recovered if you sold everything today, and what would be left. When it reaches the loss, the card says so |
 | **Portfolio vs. what you lost** (informational) | Current portfolio value against the loss, including the money you keep depositing. Below: net contributions (Bitget deposits − withdrawals) and total gain (portfolio − contributions, realized and unrealized) |
 | **Contributions by month** | Bitget deposits and withdrawals per month, against your monthly goal (✓ = reached). Transfers between your own Bitget accounts are not counted |
 | **Projection** | Months until (a) profits cover the loss and (b) the portfolio is worth the loss, assuming you contribute your monthly goal and the portfolio returns the monthly % you type in, every month. It is arithmetic, not a forecast: real returns vary and can be negative |
 | **Progress** | Day-by-day chart of net contributions, portfolio value and recovered, with the loss as a dashed line. **Show as table** lists the same values |
+| **Unrealized profit** (chart) | Day-by-day unrealized profit. Can go below zero |
+| **Consolidated profit** (chart) | Consolidated vs. realized, day by day: the gap between the two lines is the unrealized profit |
 
 **Example:** you lost 1,000 (deposited 1,500, withdrew 450, 50 left). You then make 30 selling at a profit: "Recovered" shows 30 of 1,000 (3%) and 970 left. If you also deposit 200, "Portfolio vs. what you lost" goes up by 200, but "Recovered" stays at 30.
 
-- Contributions and recovered are rebuilt from the full local history. Bitget doesn't provide past portfolio values, so the portfolio line starts the first day the app runs this version and adds one snapshot per day.
+- Contributions and recovered are rebuilt from the full local history. Bitget doesn't provide past portfolio values, so the portfolio line starts the first day the app runs this version and adds one snapshot per day. The same applies to the unrealized and consolidated lines.
 - Earn interest is added on the last day of the chart, because Bitget reports it as a running total, not per payment.
 
 ## How the numbers are calculated

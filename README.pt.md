@@ -288,14 +288,18 @@ No detalhe (▸) aparecem o P&L já realizado da posição, o funding acumulado 
 |---|---|
 | **Recuperado com lucros realizados e juros** | Lucro spot já realizado vendendo (FIFO, com taxas) + PnL de futuros fechados menos taxas + juros do Earn. **Só isso desconta da perda.** O dinheiro que você deposita não conta como "recuperado" |
 | **Falta recuperar** | Perda − recuperado |
+| **Não realizado (se vendesse hoje)** | Lucro do que você ainda tem (spot FIFO + futuros abertos). Muda com o preço e **não** conta como recuperado até você vender. Na barra é o trecho violeta depois do verde (realizado) |
+| **Consolidado** | Realizado + não realizado: o que você teria recuperado se vendesse tudo hoje, e o que faltaria. Quando alcança a perda, o cartão avisa |
 | **Carteira vs. o que você perdeu** (informativo) | Valor atual da carteira contra a perda, contando o dinheiro que você vai depositando. Embaixo: aportes líquidos (depósitos − saques na Bitget) e ganho total (carteira − aportes, realizado e não realizado) |
 | **Aportes por mês** | Depósitos e saques na Bitget de cada mês, contra sua meta mensal (✓ = cumprida). Não conta transferências entre suas próprias contas da Bitget |
 | **Projeção** | Meses até que (a) os lucros cubram a perda e (b) a carteira valha o que você perdeu, supondo que você aporta sua meta mensal e que a carteira rende todo mês o % que você digita. É uma conta, não uma previsão: os rendimentos reais variam e podem ser negativos |
 | **Evolução** | Gráfico dia a dia de aportes líquidos, valor da carteira e recuperado, com a perda como linha tracejada. **Ver como tabela** mostra os mesmos valores |
+| **Lucro não realizado** (gráfico) | Lucro não realizado dia a dia. Pode ficar abaixo de zero |
+| **Lucro consolidado** (gráfico) | Consolidado vs. realizado, dia a dia: a distância entre as duas linhas é o lucro não realizado |
 
 **Exemplo:** você perdeu 1.000 (depositou 1.500, sacou 450 e restaram 50). Depois ganha 30 vendendo com lucro: "Recuperado" mostra 30 de 1.000 (3%) e faltam 970. Se você também depositar 200, "Carteira vs. o que você perdeu" sobe 200, mas "Recuperado" continua em 30.
 
-- Aportes e recuperado são montados com todo o histórico local. A Bitget não informa o valor histórico da carteira, então a linha da carteira começa no primeiro dia em que esta versão do app roda e soma uma foto por dia.
+- Aportes e recuperado são montados com todo o histórico local. A Bitget não informa o valor histórico da carteira, então a linha da carteira começa no primeiro dia em que esta versão do app roda e soma uma foto por dia. O mesmo vale para as linhas de não realizado e consolidado.
 - Os juros do Earn entram no último dia do gráfico, porque a Bitget os informa como total acumulado e não por pagamento.
 
 ## Como os números são calculados
