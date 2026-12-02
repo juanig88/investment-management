@@ -38,6 +38,8 @@ export interface CostMethod {
   pnlUsd: number | null;
   pnlPct: number | null;
   realizedUsd: number;
+  realizedCostUsd: number;
+  realizedPct: number | null;
 }
 
 export interface SpotHolding {
@@ -119,6 +121,16 @@ export interface Portfolio {
     spotUnrealisedFifoUsd: number;
     spotRealisedAvgUsd: number;
     spotRealisedFifoUsd: number;
+    spotUnrealisedAvgPct: number | null;
+    spotUnrealisedFifoPct: number | null;
+    spotRealisedAvgPct: number | null;
+    spotRealisedFifoPct: number | null;
+    futuresUnrealisedPct: number | null;
+    spotOpenCostAvgUsd: number;
+    spotOpenCostFifoUsd: number;
+    spotSoldCostAvgUsd: number;
+    spotSoldCostFifoUsd: number;
+    futuresMarginUsd: number;
     futuresUnrealisedUsd: number;
     earnValueUsd: number;
     earnProfitUsd: number;
@@ -127,6 +139,8 @@ export interface Portfolio {
   spot: SpotHolding[];
   futures: FuturesHolding[];
   earn: EarnHolding[];
+  orders: OpenOrder[];
+  orderHistory: ClosedOrder[];
   warnings: Warning[];
 }
 
@@ -153,4 +167,81 @@ export interface ChartWindow {
   /** @deprecated ventanas guardadas antes del soporte de idiomas */
   label?: string;
   bitgetUrl: string;
+}
+
+export type OrderKind = 'limit' | 'market' | 'tp' | 'sl' | 'trigger' | 'trailing' | 'other';
+export interface OpenOrder {
+  id: string;
+  category: string;
+  market: 'spot' | 'futures';
+  symbol: string;
+  coin: string;
+  quote: string;
+  side: 'buy' | 'sell';
+  kind: OrderKind;
+  strategyType: string | null;
+  createdTime: number;
+  qty: number;
+  filledQty: number;
+  targetPrice: number;
+  targetUsd: number | null;
+  currentPrice: number | null;
+  distancePct: number | null;
+  valueUsd: number | null;
+  refType: 'avgCost' | 'lastSell' | 'entry' | null;
+  refUsd: number | null;
+  targetVsRefPct: number | null;
+  pnlAtTargetUsd: number | null;
+  progressPct: number | null;
+  coversPct: number | null;
+}
+
+export type ClosedStatus = 'filled' | 'cancelled' | 'partial' | 'other';
+export interface ClosedOrder {
+  id: string;
+  category: string;
+  market: 'spot' | 'futures';
+  symbol: string;
+  coin: string;
+  quote: string;
+  side: 'buy' | 'sell';
+  kind: OrderKind;
+  status: ClosedStatus;
+  rawStatus: string;
+  cancelReason: string | null;
+  orderPrice: number;
+  avgPrice: number | null;
+  qty: number;
+  filledQty: number;
+  createdTime: number;
+  closedTime: number;
+  currentPrice: number | null;
+  distancePct: number | null;
+}
+
+export interface RecoverySettings {
+  lostDeposited: number;
+  lostWithdrawn: number;
+  lostRemaining: number;
+  monthlyGoal: number;
+  projectedMonthlyRate: number;
+}
+export interface RecoveryPoint {
+  day: string;
+  contributionsUsd: number;
+  recoveredUsd: number;
+  equityUsd: number | null;
+}
+export interface Recovery {
+  settings: RecoverySettings;
+  configured: boolean;
+  lossUsd: number;
+  recovered: { spotUsd: number; futuresUsd: number; earnUsd: number; totalUsd: number };
+  remainingUsd: number;
+  recoveredPct: number | null;
+  equityUsd: number | null;
+  contributions: { depositsUsd: number; withdrawalsUsd: number; netUsd: number; since: number | null; unpricedCoins: string[] };
+  totalGainUsd: number | null;
+  months: { month: string; depositsUsd: number; withdrawalsUsd: number; netUsd: number }[];
+  series: RecoveryPoint[];
 }

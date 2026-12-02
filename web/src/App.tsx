@@ -6,13 +6,15 @@ import SummaryCards from './components/SummaryCards';
 import SpotTable from './components/SpotTable';
 import FuturesTable from './components/FuturesTable';
 import SwingTable from './components/SwingTable';
+import OrdersTable from './components/OrdersTable';
 import EarnTable from './components/EarnTable';
 import Workspace from './components/Workspace';
+import RecoveryView from './components/RecoveryView';
 import { loadJSON, saveJSON } from './storage';
 import { isDictKey, useI18n, type TFn } from './i18n';
 
 const REFRESH_MS = 15_000;
-export type Tab = 'dashboard' | 'workspace';
+export type Tab = 'dashboard' | 'workspace' | 'recovery';
 
 /** Traduce un aviso del backend; si el código no existe en el diccionario, lo muestra tal cual. */
 function warningText(t: TFn, w: Warning): string {
@@ -130,12 +132,15 @@ export default function App() {
                 onChart={openChart}
                 onAddChart={addChart}
               />
+              <OrdersTable rows={data.orders ?? []} history={data.orderHistory ?? []} onChart={openChart} />
               <SwingTable rows={data.spot} />
               <FuturesTable rows={data.futures} onChart={openChart} onAddChart={addChart} />
               <EarnTable rows={data.earn} />
             </>
           ) : null}
         </main>
+      ) : tab === 'recovery' ? (
+        <RecoveryView />
       ) : (
         <Workspace windows={windows} setWindows={setWindows} holdings={data} onAdd={addChart} />
       )}

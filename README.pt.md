@@ -12,7 +12,9 @@ App web que roda **só no seu computador** e mostra seus investimentos na Bitget
 
 - **Dashboard spot:** uma linha por ativo com data da 1ª e da última compra, quantidade, preço atual, valor e lucro em % e em USD. O custo é calculado por **média ponderada** e por **FIFO** (você pode ver um, o outro ou os dois). A seta ▸ abre cada compra e venda.
 - **Acompanhamento de compra / venda:** quanto o preço se moveu desde sua última compra e sua última venda. Serve para operar ativos voláteis: vender quando sobe, recomprar quando cai e ver se cada operação valeu a pena.
+- **Ordens abertas:** suas compras e vendas pendentes (limite, TP/SL, trigger) com o preço-alvo, quanto falta para o preço atual chegar lá e quanto você ganharia se ela for executada. Inclui também um **histórico** de ordens executadas e canceladas.
 - **Futuros** (USDT-M, USDC-M, Coin-M) e **Earn** (flexível e prazo fixo).
+- **Recuperação:** se você perdeu dinheiro em outro lugar (outra corretora, uma operação ruim), acompanhe quanto já recuperou com lucros realizados e juros, quanto dinheiro novo aporta por mês e uma projeção.
 - **Workspace:** janelas arrastáveis e redimensionáveis com gráficos do TradingView e um link para abrir cada par na Bitget.
 - **Ações tokenizadas Reality** (rIONQ, rNVDA…), **compra rápida** e **IPO Prime**.
 - **Histórico local** em SQLite: a API da Bitget só retorna 90 dias, então o app guarda suas operações para você não perdê-las.
@@ -110,6 +112,7 @@ Abra **<http://127.0.0.1:5173>** no navegador. Para parar o app, pressione `Ctrl
   - **Mostrar encerradas** inclui os ativos que você já vendeu.
   - A seta ▸ abre o detalhe de cada operação: preço, custo com taxa, quanto resta dessa compra (FIFO) e o lucro.
   - As colunas **Vs. op. anterior** e **Preço desde então** mostram quanto cada venda rendeu em relação à compra anterior, quanto mais barato você recomprou e como o preço se moveu depois.
+- **Ordens abertas:** ordenadas da mais próxima de ser executada à mais distante. **Todas / Compras / Vendas** filtra a lista. **Abertas / Histórico** alterna para suas ordens executadas e canceladas.
 - **Acompanhamento de compra / venda:** depois de uma venda, se o preço **cai** aparece em verde (você vendeu caro); se **sobe**, em vermelho.
 - Os ícones de cada linha abrem o gráfico no workspace, o adicionam sem trocar de aba ou abrem o par na Bitget.
 
@@ -119,6 +122,11 @@ Abra **<http://127.0.0.1:5173>** no navegador. Para parar o app, pressione `Ctrl
 - Arraste cada janela pela barra superior e redimensione pelo canto. O layout fica salvo no navegador.
 - **Organizar** coloca tudo em grade.
 - As ações Reality são exibidas com a ação subjacente (por exemplo `IONQ`), porque o TradingView não lista os pares Reality da Bitget.
+
+### Recuperação
+
+- Na primeira vez, informe os dados da conta onde você perdeu: total depositado, total sacado e o saldo restante. Perda = depositado − sacado − saldo restante. Também sua meta de aporte mensal.
+- Esses dados ficam só no banco local (`data/`, fora do git). **Editar** os altera.
 
 ### Sincronização
 
@@ -155,6 +163,8 @@ Use o menu 🌐 no canto superior direito: **ES / EN / PT**. A escolha fica salv
 | **Futuros / Earn** | Em cima, o lucro não realizado das suas posições de futuros abertas. Embaixo, o valor no Earn e os juros recebidos |
 
 Os cartões de P&L usam o método escolhido (média ponderada ou FIFO). Com **Ambos**, o valor FIFO aparece embaixo.
+
+Ao lado de cada valor você vê o **%**, e embaixo a **base** sobre a qual é calculado (ex.: "% sobre US$ 1.000,00: o que você pagou pelo que tem hoje"). Não realizado = lucro ÷ custo do que você ainda tem; realizado = lucro ÷ custo do que você vendeu; futuros = lucro ÷ margem da posição. O mesmo % realizado aparece por ativo no detalhe spot e no acompanhamento de compra / venda.
 
 ### Tabela Spot (uma linha por ativo)
 
@@ -211,6 +221,42 @@ Pensado para operar em ciclos: comprar, vender numa alta, recomprar numa queda.
 
 O app não faz recomendações: ele mostra os números para você decidir.
 
+### Ordens abertas
+
+Suas ordens pendentes, primeiro as mais próximas de serem executadas. Inclui ordens limite, take profit / stop loss e ordens trigger (spot e futuros).
+
+| Coluna | O que significa |
+|---|---|
+| **Ordem** | Ativo, lado (**Compra** / **Venda**), tipo de ordem e par |
+| **Preço-alvo** | Preço limite da ordem (ou preço de disparo em TP/SL/trigger) |
+| **Preço atual** | Último preço negociado do par |
+| **Falta** | Quanto o preço precisa se mover para chegar ao alvo: **↗ +12%** = precisa subir 12%, **↘ −5%** = precisa cair 5%. **Alcançado** = o preço já tocou o alvo |
+| **Progresso** | Quanto o preço já percorreu da referência até o alvo. 0% = na referência, 100% = no alvo. Em vermelho = foi para o lado contrário |
+| **Referência** | Venda: seu **custo médio**. Compra: o preço da sua **última venda** (ou o custo médio se você nunca vendeu). Futuros: preço de **entrada** da posição |
+| **Alvo vs. ref.** | Venda: lucro % se for executada (verde = acima do seu custo). Compra: quanto mais barato que sua última venda (verde = mais barato) |
+| **Lucro no alvo** | Só vendas spot: lucro estimado em USD vs. custo médio se for executada (sem taxas) |
+| **Quantidade** | Tamanho da ordem; "Cobre X%" = que parte da sua posição a venda fecharia |
+| **Valor no alvo** | Quantidade × preço-alvo |
+
+**Exemplo:** você comprou A a 100 e colocou uma venda a 120. Com o preço em 110, "Falta" mostra **+9,09%**, "Progresso" **50%** (de 100 a 120), "Alvo vs. ref." **+20%** e "Lucro no alvo" os USD que você ganharia.
+
+### Histórico de ordens
+
+No painel de ordens, escolha **Histórico** para ver as ordens encerradas, a mais recente primeiro. Serve para recuperar os dados de uma ordem cancelada sem querer. Você pode filtrar por **Canceladas / Executadas** e por **Compras / Vendas**.
+
+| Coluna | O que significa |
+|---|---|
+| **Status** | **Executada**, **Cancelada** (nada foi executado) ou **Parcial e cancelada**. O filtro **Canceladas** inclui as parciais |
+| **Preço da ordem** | O preço que você definiu. Vazio nas ordens a mercado |
+| **Preço executado** | Preço médio de execução, se algo foi executado |
+| **Quantidade** | Tamanho da ordem |
+| **Distância hoje** | Quanto o preço atual teria que se mover para chegar ao preço dessa ordem |
+| **Criada / Encerrada** | Quando você criou a ordem e quando ela foi executada ou cancelada |
+
+- As ordens são salvas no banco local a cada sincronização, então uma ordem recém-cancelada pode levar um ou dois minutos para aparecer (ou clique em **Sincronizar**).
+- A primeira sincronização pede até 89 dias. O painel mostra as últimas 300 ordens; o banco guarda todas.
+- Não inclui ordens TP/SL, trigger e outras ordens de estratégia canceladas, nem operações de compra rápida e IPO Prime, que não são ordens do livro.
+
 ### Futuros
 
 | Coluna | O que significa |
@@ -235,6 +281,22 @@ No detalhe (▸) aparecem o P&L já realizado da posição, o funding acumulado 
 | **Juros de ontem / Juros totais** | O que você ganhou ontem e desde que aplicou |
 
 ---
+
+### Aba Recuperação
+
+| Contador | O que significa |
+|---|---|
+| **Recuperado com lucros realizados e juros** | Lucro spot já realizado vendendo (FIFO, com taxas) + PnL de futuros fechados menos taxas + juros do Earn. **Só isso desconta da perda.** O dinheiro que você deposita não conta como "recuperado" |
+| **Falta recuperar** | Perda − recuperado |
+| **Carteira vs. o que você perdeu** (informativo) | Valor atual da carteira contra a perda, contando o dinheiro que você vai depositando. Embaixo: aportes líquidos (depósitos − saques na Bitget) e ganho total (carteira − aportes, realizado e não realizado) |
+| **Aportes por mês** | Depósitos e saques na Bitget de cada mês, contra sua meta mensal (✓ = cumprida). Não conta transferências entre suas próprias contas da Bitget |
+| **Projeção** | Meses até que (a) os lucros cubram a perda e (b) a carteira valha o que você perdeu, supondo que você aporta sua meta mensal e que a carteira rende todo mês o % que você digita. É uma conta, não uma previsão: os rendimentos reais variam e podem ser negativos |
+| **Evolução** | Gráfico dia a dia de aportes líquidos, valor da carteira e recuperado, com a perda como linha tracejada. **Ver como tabela** mostra os mesmos valores |
+
+**Exemplo:** você perdeu 1.000 (depositou 1.500, sacou 450 e restaram 50). Depois ganha 30 vendendo com lucro: "Recuperado" mostra 30 de 1.000 (3%) e faltam 970. Se você também depositar 200, "Carteira vs. o que você perdeu" sobe 200, mas "Recuperado" continua em 30.
+
+- Aportes e recuperado são montados com todo o histórico local. A Bitget não informa o valor histórico da carteira, então a linha da carteira começa no primeiro dia em que esta versão do app roda e soma uma foto por dia.
+- Os juros do Earn entram no último dia do gráfico, porque a Bitget os informa como total acumulado e não por pagamento.
 
 ## Como os números são calculados
 

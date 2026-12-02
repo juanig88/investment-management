@@ -8,12 +8,17 @@ import {
   getPositions,
   getSavingsAssets,
   getTickers,
+  getOpenOrders,
+  getStrategyOrders,
   FUTURES_CATEGORIES,
+  type Category,
+  type StrategyOrder,
   type Position,
   type SavingsAsset,
   type Ticker,
 } from './bitget.js';
-import { loadFills, loadFundingTrades, type FillRow, type FundingRow } from './db.js';
+import { buildOrderHistory, buildOrders, type ClosedOrderView, type OpenOrderView } from './orders.js';
+import { loadFills, loadFundingTrades, loadOrderHistory, type FillRow, type FundingRow } from './db.js';
 
 // Monedas de cotización que tratamos como 1 USD (aproximación).
 const USD_STABLES = new Set(['USDT', 'USDC', 'USD1', 'USDE', 'FDUSD', 'DAI', 'TUSD', 'PYUSD', 'USD']);
@@ -21,6 +26,8 @@ const USD_STABLES = new Set(['USDT', 'USDC', 'USD1', 'USDE', 'FDUSD', 'DAI', 'TU
 const QUOTES = ['FDUSD', 'PYUSD', 'USDT', 'USDC', 'USD1', 'USDE', 'TUSD', 'DAI', 'BTC', 'ETH', 'BGB', 'EUR', 'BRL', 'TRY', 'JPY', 'MXN'];
 
 const EPS = 1e-12;
+// Órdenes cerradas que se envían al panel (en la base quedan todas).
+const ORDER_HISTORY_LIMIT = 300;
 // Restos que Bitget no deja vender (por debajo del mínimo de orden): por debajo de este valor en USD se considera posición cerrada.
 const DUST_USD = Number(process.env.DUST_USD) > 0 ? Number(process.env.DUST_USD) : 1;
 const isDust = (qty: number, price: number | null) => qty < EPS || (price != null && qty * price < DUST_USD);
@@ -71,6 +78,17 @@ export interface LastOp {
   changeSincePct: number | null;
 }
 
+export interface CostBasis {
+  price: number | null;
+  costUsd: number;
+  pnlUsd: number | null;
+  pnlPct: number | null;
+  realizedUsd: number;
+  /** Costo de lo vendido (base para el % realizado) */
+  realizedCostUsd: number;
+  realizedPct: number | null;
+}
+
 export interface SpotHolding {
   coin: string;
   symbol: string; // par principal para gráfico/link, ej. BTCUSDT
@@ -85,8 +103,8 @@ export interface SpotHolding {
   price: number | null;
   change24h: number | null;
   valueUsd: number | null;
-  avg: { price: number | null; costUsd: number; pnlUsd: number | null; pnlPct: number | null; realizedUsd: number };
-  fifo: { price: number | null; costUsd: number; pnlUsd: number | null; pnlPct: number | null; realizedUsd: number };
+  avg: CostBasis;
+  fifo: CostBasis;
   approxUsd: boolean;
   closed: boolean;
   operations: Operation[];
@@ -145,6 +163,18 @@ export interface Portfolio {
     spotUnrealisedFifoUsd: number;
     spotRealisedAvgUsd: number;
     spotRealisedFifoUsd: number;
+    /** % sobre el costo: no realizado = P&L / costo de lo que tenés; realizado = P&L / costo de lo vendido */
+    spotUnrealisedAvgPct: number | null;
+    spotUnrealisedFifoPct: number | null;
+    spotRealisedAvgPct: number | null;
+    spotRealisedFifoPct: number | null;
+    futuresUnrealisedPct: number | null;
+    /** Bases de los % (USD): costo de lo que tenés, costo de lo vendido, margen de futuros */
+    spotOpenCostAvgUsd: number;
+    spotOpenCostFifoUsd: number;
+    spotSoldCostAvgUsd: number;
+    spotSoldCostFifoUsd: number;
+    futuresMarginUsd: number;
     futuresUnrealisedUsd: number;
     earnValueUsd: number;
     earnProfitUsd: number;
@@ -153,6 +183,8 @@ export interface Portfolio {
   spot: SpotHolding[];
   futures: FuturesHolding[];
   earn: EarnHolding[];
+  orders: OpenOrderView[];
+  orderHistory: ClosedOrderView[];
   warnings: Warning[];
 }
 
@@ -195,6 +227,12 @@ export class PriceBook {
     const coin = c.toUpperCase();
     const t = this.spot.get(`${coin}USDT`) ?? this.spot.get(`${coin}USDC`);
     return t ? num(t.price24hPcnt) : null;
+  }
+  /** Último precio de un par spot exacto (en su moneda de cotización). */
+  last(symbol: string): number | null {
+    const t = this.spot.get(symbol.toUpperCase());
+    const p = t ? num(t.lastPrice) : 0;
+    return p > 0 ? p : null;
   }
   mainSymbol(c: string): string {
     const coin = c.toUpperCase();
@@ -346,9 +384,11 @@ export function buildSpot(
     let avgQty = 0;
     let avgCost = 0;
     let avgRealized = 0;
+    let avgRealizedCost = 0;
     // Método FIFO
     const lots: Operation[] = [];
     let fifoRealized = 0;
+    let fifoRealizedCost = 0;
     let approx = false;
     const operations: Operation[] = [];
     let prevBuyPx: number | null = null;
@@ -427,6 +467,7 @@ export function buildSpot(
           const unit = avgCost / avgQty;
           const r = (proceeds * matchedAvg) / soldQty - unit * matchedAvg;
           avgRealized += r;
+          avgRealizedCost += unit * matchedAvg;
           op.realizedAvgUsd = r;
           avgCost -= unit * matchedAvg;
           avgQty -= matchedAvg;
@@ -434,18 +475,21 @@ export function buildSpot(
         // FIFO
         let toConsume = soldQty;
         let fifoR = 0;
+        let fifoC = 0;
         for (const lot of lots) {
           if (toConsume <= EPS) break;
           const rem = lot.remainingQty ?? 0;
           if (rem <= EPS) continue;
           const take = Math.min(rem, toConsume);
           fifoR += (proceeds * take) / soldQty - lot.priceUsd * take;
+          fifoC += lot.priceUsd * take;
           lot.remainingQty = rem - take;
           toConsume -= take;
         }
         if (soldQty - toConsume > EPS) {
           op.realizedFifoUsd = fifoR;
           fifoRealized += fifoR;
+          fifoRealizedCost += fifoC;
         }
         operations.push(op);
       }
@@ -494,6 +538,8 @@ export function buildSpot(
         pnlUsd: price != null && avgPrice != null ? (price - avgPrice) * avgQty : null,
         pnlPct: price != null && avgPrice ? price / avgPrice - 1 : null,
         realizedUsd: avgRealized,
+        realizedCostUsd: avgRealizedCost,
+        realizedPct: avgRealizedCost > EPS ? avgRealized / avgRealizedCost : null,
       },
       fifo: {
         price: fifoPrice,
@@ -501,6 +547,8 @@ export function buildSpot(
         pnlUsd: price != null && fifoPrice != null ? (price - fifoPrice) * fifoQty : null,
         pnlPct: price != null && fifoPrice ? price / fifoPrice - 1 : null,
         realizedUsd: fifoRealized,
+        realizedCostUsd: fifoRealizedCost,
+        realizedPct: fifoRealizedCost > EPS ? fifoRealized / fifoRealizedCost : null,
       },
       approxUsd: approx,
       closed: isDust(accountQty, price) && isDust(trackedQty, price),
@@ -594,6 +642,11 @@ function buildEarn(list: SavingsAsset[], prices: PriceBook): EarnHolding[] {
 export async function buildPortfolio(): Promise<Portfolio> {
   const warnings: Warning[] = [];
 
+  const ORDER_CATEGORIES: Category[] = ['SPOT', 'MARGIN', ...FUTURES_CATEGORIES];
+  const ordersP = Promise.all([
+    safe('src_openOrders', getOpenOrders(), warnings, []),
+    ...ORDER_CATEGORIES.map((c) => safe('src_strategyOrders', getStrategyOrders(c), warnings, [] as StrategyOrder[], { cat: c })),
+  ]);
   const [assets, funding, flexible, fixed, spotTickers, ...positionsByCat] = await Promise.all([
     safe('src_accountUta', getAccountAssets(), warnings, null),
     safe('src_accountFunding', getFundingAssets(), warnings, []),
@@ -631,11 +684,29 @@ export async function buildPortfolio(): Promise<Portfolio> {
   const futures = buildFutures(positionsByCat.flat(), futFills);
   const earn = buildEarn(earnRaw, prices);
 
+  const [openOrders, ...strategyByCat] = await ordersP;
+  const strategyOrders = strategyByCat.flat();
+  const historyRows = loadOrderHistory(ORDER_HISTORY_LIMIT);
+  // Precios de futuros solo si hay órdenes de futuros
+  const futCats = [...new Set([...openOrders, ...strategyOrders, ...historyRows].map((o) => o.category).filter((c) => FUTURES_CATEGORIES.includes(c)))];
+  const futTickers = new Map<string, Ticker>();
+  for (const list of await Promise.all(futCats.map((c) => safe('src_futuresPrices', getTickers(c), warnings, [] as Ticker[], { cat: c })))) {
+    for (const t of list) futTickers.set(t.symbol.toUpperCase(), t);
+  }
+  const orders = buildOrders(openOrders, strategyOrders, { prices, futTickers, spot, futures });
+  const orderHistory = buildOrderHistory(historyRows, { prices, futTickers, spot });
+
   let stablesUsd = 0;
   for (const [coin, b] of balances) if (USD_STABLES.has(coin)) stablesUsd += b.trading + b.funding + b.earn;
 
   const open = spot.filter((s) => !s.closed);
   const sum = (xs: (number | null)[]) => xs.reduce<number>((s, x) => s + (x ?? 0), 0);
+  const ratio = (a: number, b: number) => (b > EPS ? a / b : null);
+  const openCostAvg = sum(open.map((s) => (s.avg.pnlUsd != null ? s.avg.costUsd : 0)));
+  const openCostFifo = sum(open.map((s) => (s.fifo.pnlUsd != null ? s.fifo.costUsd : 0)));
+  const soldCostAvg = sum(spot.map((s) => s.avg.realizedCostUsd));
+  const soldCostFifo = sum(spot.map((s) => s.fifo.realizedCostUsd));
+  const futuresMargin = sum(futures.map((f) => f.margin));
 
   const fundingUsd = sum((funding ?? []).map((f) => (prices.usd(f.coin) ?? 0) * num(f.balance)));
   const earnValueUsd = sum(earn.map((e) => e.valueUsd));
@@ -655,6 +726,16 @@ export async function buildPortfolio(): Promise<Portfolio> {
       spotUnrealisedFifoUsd: sum(open.map((s) => s.fifo.pnlUsd)),
       spotRealisedAvgUsd: sum(spot.map((s) => s.avg.realizedUsd)),
       spotRealisedFifoUsd: sum(spot.map((s) => s.fifo.realizedUsd)),
+      spotUnrealisedAvgPct: ratio(sum(open.map((s) => s.avg.pnlUsd)), openCostAvg),
+      spotUnrealisedFifoPct: ratio(sum(open.map((s) => s.fifo.pnlUsd)), openCostFifo),
+      spotRealisedAvgPct: ratio(sum(spot.map((s) => s.avg.realizedUsd)), soldCostAvg),
+      spotRealisedFifoPct: ratio(sum(spot.map((s) => s.fifo.realizedUsd)), soldCostFifo),
+      futuresUnrealisedPct: ratio(sum(futures.map((f) => f.unrealisedPnl)), futuresMargin),
+      spotOpenCostAvgUsd: openCostAvg,
+      spotOpenCostFifoUsd: openCostFifo,
+      spotSoldCostAvgUsd: soldCostAvg,
+      spotSoldCostFifoUsd: soldCostFifo,
+      futuresMarginUsd: futuresMargin,
       futuresUnrealisedUsd: sum(futures.map((f) => f.unrealisedPnl)),
       earnValueUsd,
       earnProfitUsd: sum(earn.map((e) => e.profitUsd)),
@@ -663,6 +744,8 @@ export async function buildPortfolio(): Promise<Portfolio> {
     spot,
     futures,
     earn,
+    orders,
+    orderHistory,
     warnings,
   };
 }

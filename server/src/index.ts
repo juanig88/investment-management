@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import { config, missingCredentials } from './config.js';
 import { buildPortfolio, type Portfolio } from './portfolio.js';
 import { runSync, syncStatus } from './sync.js';
+import { buildRecovery, saveRecoverySettings } from './recovery.js';
 
 const app = Fastify({ logger: { level: 'info' } });
 await app.register(cors, { origin: [/^http:\/\/(localhost|127\.0\.0\.1):\d+$/] });
@@ -11,6 +12,24 @@ await app.register(cors, { origin: [/^http:\/\/(localhost|127\.0\.0\.1):\d+$/] }
 let cache: { at: number; data: Portfolio } | null = null;
 const CACHE_MS = 5_000;
 const AUTO_SYNC_MS = 60_000;
+
+async function getPortfolio(): Promise<Portfolio> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
+  const data = await buildPortfolio();
+  cache = { at: Date.now(), data };
+  // Foto diaria para el gráfico de recuperación (no debe romper el portafolio si falla)
+  try {
+    buildRecovery(data);
+  } catch (e) {
+    app.log.error(e, 'recovery snapshot error');
+  }
+  return data;
+}
+
+const credentialsError = () => {
+  const vars = missingCredentials().join(', ');
+  return { code: 'err_missingCredentials', params: { vars }, error: `Faltan variables en .env: ${vars}` };
+};
 
 // Aceptar POST sin cuerpo desde cualquier cliente (ej. PowerShell manda form-urlencoded)
 app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, _body, done) => done(null, {}));
@@ -35,10 +54,18 @@ app.get('/api/portfolio', async (_req, reply) => {
       })
       .catch((e) => app.log.error(e, 'sync error'));
   }
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
-  const data = await buildPortfolio();
-  cache = { at: Date.now(), data };
-  return data;
+  return getPortfolio();
+});
+
+app.get('/api/recovery', async (_req, reply) => {
+  if (missingCredentials().length) return reply.code(400).send(credentialsError());
+  return buildRecovery(await getPortfolio());
+});
+
+app.put('/api/recovery/settings', async (req, reply) => {
+  const r = saveRecoverySettings(req.body);
+  if ('error' in r) return reply.code(400).send({ error: r.error });
+  return r;
 });
 
 app.get('/api/sync', async () => syncStatus());

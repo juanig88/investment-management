@@ -12,7 +12,9 @@ A web app that runs **only on your computer** and shows your Bitget investments 
 
 - **Spot dashboard:** one row per asset with first and last buy date, quantity, current price, value, and profit in % and USD. Cost is calculated with both **weighted average** and **FIFO** (show either one or both). The ▸ arrow expands every buy and sell.
 - **Buy / sell tracking:** how much the price has moved since your last buy and your last sell. It is built for trading volatile instruments: sell when the price rises, buy back when it drops, and see whether each trade paid off.
+- **Open orders:** your pending buys and sells (limit, TP/SL, trigger) with the target price, how far the current price is from it, and the profit you'd make if it fills. Also includes a **history** of filled and cancelled orders.
 - **Futures** (USDT-M, USDC-M, Coin-M) and **Earn** (flexible and fixed term).
+- **Recovery:** if you lost money elsewhere (another broker, a bad trade), track how much of it you have won back with realized profits and interest, how much new money you put in each month, and a projection.
 - **Workspace:** draggable, resizable windows with TradingView charts and a link to open each pair on Bitget.
 - **Reality tokenized stocks** (rIONQ, rNVDA…), **quick buy** and **IPO Prime**.
 - **Local history** in SQLite: Bitget's API only returns 90 days, so the app keeps your trades so you don't lose them.
@@ -110,6 +112,7 @@ Open **<http://127.0.0.1:5173>** in your browser. To stop the app, press `Ctrl +
   - **Show closed** includes assets you have already sold.
   - The ▸ arrow expands every operation: price, cost including fees, how much of that buy remains (FIFO) and its profit.
   - The **Vs. previous op.** and **Price since then** columns show how much each sell made compared with the previous buy, how much cheaper you bought back, and how the price moved afterwards.
+- **Open orders:** sorted by how close they are to filling. **All / Buys / Sells** filters the list. **Open / History** switches to your filled and cancelled orders.
 - **Buy / sell tracking:** after a sell, a price **drop** shows in green (you sold high); a **rise** shows in red.
 - The icons on each row open the chart in the workspace, add it without switching tabs, or open the pair on Bitget.
 
@@ -119,6 +122,11 @@ Open **<http://127.0.0.1:5173>** in your browser. To stop the app, press `Ctrl +
 - Drag each window by its top bar and resize it from the corner. The layout is saved in the browser.
 - **Arrange** lays everything out in a grid.
 - Reality stocks are charted with the underlying stock (for example `IONQ`), because TradingView does not list Bitget's Reality pairs.
+
+### Recovery
+
+- The first time, enter the figures of the account where you lost money: total deposited, total withdrawn and the balance left. Loss = deposited − withdrawn − balance left. Also set your monthly contribution goal.
+- These figures are saved only in the local database (`data/`, outside git). **Edit** changes them.
 
 ### Syncing
 
@@ -155,6 +163,8 @@ Use the 🌐 menu at the top right: **ES / EN / PT**. Your choice is saved in th
 | **Futures / Earn** | Top: unrealized profit of your open futures positions. Bottom: value held in Earn and interest received |
 
 The P&L cards use the selected method (weighted average or FIFO). With **Both**, the FIFO value appears underneath.
+
+Next to each amount you'll see the **%**, and below it the **base** it is calculated on (e.g. "% over US$ 1,000.00: what you paid for what you hold now"). Unrealized = profit ÷ cost of what you still hold; realized = profit ÷ cost of what you sold; futures = profit ÷ position margin. The same realized % appears per asset in the spot detail and in the buy / sell tracking.
 
 ### Spot table (one row per asset)
 
@@ -211,6 +221,42 @@ Built for trading in cycles: buy, sell on a rise, buy back on a drop.
 
 The app makes no recommendations: it shows the numbers so you can decide.
 
+### Open orders
+
+Your pending orders, closest to filling first. Limit orders, take profit / stop loss and trigger orders are all included (spot and futures).
+
+| Column | What it means |
+|---|---|
+| **Order** | Asset, side (**Buy** / **Sell**), order type and pair |
+| **Target price** | The order's limit price (or trigger price for TP/SL/trigger) |
+| **Current price** | Last traded price of the pair |
+| **To go** | How much the price has to move to hit the target: **↗ +12%** = it needs to rise 12%, **↘ −5%** = it needs to fall 5%. **Reached** = the price already touched the target |
+| **Progress** | How far the price has travelled from the reference to the target. 0% = at the reference, 100% = at the target. Red = it moved the other way |
+| **Reference** | Sell: your **average cost**. Buy: your **last sell** price (or average cost if you never sold). Futures: position **entry** price |
+| **Target vs. ref.** | Sell: profit % if it fills (green = above your cost). Buy: how much cheaper than your last sell (green = cheaper) |
+| **Profit at target** | Spot sells only: estimated USD profit vs. average cost if the order fills (before fees) |
+| **Quantity** | Order size; "Covers X%" = share of your holding the sell order would close |
+| **Value at target** | Quantity × target price |
+
+**Example:** you bought A at 100 and placed a sell at 120. With the price at 110, "To go" shows **+9.09%**, "Progress" **50%** (from 100 to 120), "Target vs. ref." **+20%** and "Profit at target" the USD you'd make.
+
+### Order history
+
+In the orders panel, choose **History** to see closed orders, latest first. Use it to look up an order you cancelled by mistake. You can filter by **Cancelled / Filled** and **Buys / Sells**.
+
+| Column | What it means |
+|---|---|
+| **Status** | **Filled**, **Cancelled** (nothing was filled) or **Partial, then cancelled**. The **Cancelled** filter includes partial ones |
+| **Order price** | The price you set. Empty for market orders |
+| **Filled price** | Average price it was filled at, if any |
+| **Quantity** | Order size |
+| **Distance today** | How much the current price would have to move to reach that order's price |
+| **Created / Closed** | When you placed the order and when it was filled or cancelled |
+
+- Orders are saved in the local database on each sync, so an order you just cancelled can take a minute or two to appear (or press **Sync**).
+- The first sync requests up to 89 days. The panel shows the latest 300 orders; the database keeps them all.
+- Not included: cancelled TP/SL, trigger and other strategy orders, and quick buy / IPO Prime operations, which aren't order-book orders.
+
 ### Futures
 
 | Column | What it means |
@@ -235,6 +281,22 @@ The detail (▸) shows the position's realized P&L, accumulated funding (periodi
 | **Yesterday's interest / Total interest** | What you earned yesterday and since you subscribed |
 
 ---
+
+### Recovery tab
+
+| Counter | What it means |
+|---|---|
+| **Recovered with realized profits and interest** | Spot profit already realized by selling (FIFO, after fees) + closed futures P&L minus fees + Earn interest. **Only this counts toward the loss.** Money you deposit is not "recovered" |
+| **Left to recover** | Loss − recovered |
+| **Portfolio vs. what you lost** (informational) | Current portfolio value against the loss, including the money you keep depositing. Below: net contributions (Bitget deposits − withdrawals) and total gain (portfolio − contributions, realized and unrealized) |
+| **Contributions by month** | Bitget deposits and withdrawals per month, against your monthly goal (✓ = reached). Transfers between your own Bitget accounts are not counted |
+| **Projection** | Months until (a) profits cover the loss and (b) the portfolio is worth the loss, assuming you contribute your monthly goal and the portfolio returns the monthly % you type in, every month. It is arithmetic, not a forecast: real returns vary and can be negative |
+| **Progress** | Day-by-day chart of net contributions, portfolio value and recovered, with the loss as a dashed line. **Show as table** lists the same values |
+
+**Example:** you lost 1,000 (deposited 1,500, withdrew 450, 50 left). You then make 30 selling at a profit: "Recovered" shows 30 of 1,000 (3%) and 970 left. If you also deposit 200, "Portfolio vs. what you lost" goes up by 200, but "Recovered" stays at 30.
+
+- Contributions and recovered are rebuilt from the full local history. Bitget doesn't provide past portfolio values, so the portfolio line starts the first day the app runs this version and adds one snapshot per day.
+- Earn interest is added on the last day of the chart, because Bitget reports it as a running total, not per payment.
 
 ## How the numbers are calculated
 

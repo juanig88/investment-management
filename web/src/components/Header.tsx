@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, LayoutGrid, RefreshCw, DatabaseZap, Globe, Check, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, LayoutGrid, TrendingUp, RefreshCw, DatabaseZap, Globe, Check, ChevronDown } from 'lucide-react';
 import type { Tab } from '../App';
 import type { SyncStatus } from '../types';
 import { date } from '../format';
@@ -25,7 +25,7 @@ export default function Header({ tab, onTab, updatedAt, onRefresh, onSync, synci
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-6 px-4 sm:px-6">
         <div className="flex items-center gap-2">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
-          <span className="text-[15px] font-semibold tracking-tight">
+          <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">
             {t('brandMy')} <span className="text-brand">{t('brandPortfolio')}</span>
           </span>
         </div>
@@ -38,13 +38,16 @@ export default function Header({ tab, onTab, updatedAt, onRefresh, onSync, synci
             <LayoutGrid size={15} /> {t('tabWorkspace')}
             {chartCount > 0 && <span className="rounded bg-brand/15 px-1.5 text-[11px] text-brand">{chartCount}</span>}
           </TabBtn>
+          <TabBtn active={tab === 'recovery'} onClick={() => onTab('recovery')}>
+            <TrendingUp size={15} /> {t('tabRecovery')}
+          </TabBtn>
         </nav>
 
         <div className="ml-auto flex items-center gap-3 text-xs text-muted">
-          {updatedAt && <span className="hidden sm:inline">{t('updatedAt', { time: date(updatedAt, true) })}</span>}
+          {updatedAt && <span className="hidden whitespace-nowrap lg:inline">{t('updatedAt', { time: date(updatedAt, true) })}</span>}
           {sync && (
             <span
-              className={`hidden md:inline ${syncErrors.length ? 'text-amber-400' : ''}`}
+              className={`hidden whitespace-nowrap xl:inline ${syncErrors.length ? 'text-amber-400' : ''}`}
               title={
                 syncErrors.length
                   ? syncErrors.map(([k, v]) => `${k}: ${v.error}`).join('\n')

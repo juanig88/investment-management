@@ -3,8 +3,8 @@
  * Restricciones de /api/v3/trade/fills (doc UTA): ventana de acceso 90 días, cada consulta máx. 30 días,
  * paginación por cursor, límite 100 por página, 20 req/s.
  */
-import { getFills, getFundingRecords, type Category, BitgetError } from './bitget.js';
-import { saveFills, saveFundingRecords, getState, setState, countFills } from './db.js';
+import { getFills, getFundingRecords, getHistoryOrders, type Category, BitgetError } from './bitget.js';
+import { saveFills, saveFundingRecords, saveOrderHistory, getState, setState, countFills } from './db.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ACCESS_WINDOW = 89 * DAY; // margen bajo los 90 días
@@ -78,6 +78,30 @@ async function syncFunding(now: number): Promise<number> {
   return added;
 }
 
+/** Órdenes cerradas (canceladas o ejecutadas). La API filtra por fecha de cierre: el corte incremental no pierde órdenes viejas. */
+async function syncOrders(category: Category, now: number): Promise<number> {
+  const key = `orders_synced_until:${category}`;
+  const last = Number(getState(key) ?? 0);
+  let start = Math.max(now - ACCESS_WINDOW, last ? last - OVERLAP : 0);
+  let changed = 0;
+  while (start < now) {
+    const end = Math.min(start + MAX_SPAN, now);
+    let cursor: string | undefined;
+    for (let page = 0; page < 500; page++) {
+      const data = await getHistoryOrders({ category, startTime: start, endTime: end, cursor });
+      const list = data?.list ?? [];
+      changed += saveOrderHistory(list, category);
+      if (list.length < 100 || !data.cursor || data.cursor === cursor) break;
+      cursor = data.cursor;
+      await sleep(80);
+    }
+    start = end;
+    await sleep(80);
+  }
+  setState(key, String(now));
+  return changed;
+}
+
 export function runSync(): Promise<SyncResult> {
   if (running) return running;
   running = (async () => {
@@ -99,6 +123,15 @@ export function runSync(): Promise<SyncResult> {
       } catch (e) {
         const msg = e instanceof BitgetError ? e.message : String(e);
         perCategory[cat] = { added: 0, error: msg };
+      }
+    }
+    // Las órdenes no suman a `added`/`totalStored`: esos contadores son de operaciones ejecutadas.
+    for (const cat of SYNC_CATEGORIES) {
+      const name = `ORDERS ${cat}`;
+      try {
+        perCategory[name] = { added: await syncOrders(cat, startedAt) };
+      } catch (e) {
+        perCategory[name] = { added: 0, error: e instanceof BitgetError ? e.message : String(e) };
       }
     }
     lastResult = { startedAt, finishedAt: Date.now(), added, totalStored: countFills(), perCategory };

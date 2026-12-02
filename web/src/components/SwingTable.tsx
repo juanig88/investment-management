@@ -64,7 +64,10 @@ export default function SwingTable({ rows }: { rows: SpotHolding[] }) {
                 <Td>
                   <Reading r={r} lastIsSell={lastIsSell} />
                 </Td>
-                <Td right className={`num ${tone(r.fifo.realizedUsd)}`}>{usd(r.fifo.realizedUsd, true)}</Td>
+                <Td right className={`num ${tone(r.fifo.realizedUsd)}`}>
+                  <div>{usd(r.fifo.realizedUsd, true)}</div>
+                  {r.fifo.realizedPct != null && <div className="text-[11px]">{pct(r.fifo.realizedPct)}</div>}
+                </Td>
                 <Td right>
                   <IconBtn title={t('actBitget')} href={bitgetSpotUrl(r.symbol)}>
                     <ExternalLink size={15} />

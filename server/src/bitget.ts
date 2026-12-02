@@ -215,3 +215,68 @@ export async function getSavingsAssets(periodType: 'flexible' | 'fixed'): Promis
   }
   return out;
 }
+
+/** Órdenes abiertas (doc UTA: GET /api/v3/trade/unfilled-orders; category opcional, cursor, máx. 100). */
+export interface OpenOrder {
+  orderId: string;
+  category: Category;
+  symbol: string;
+  orderType: string;
+  side: 'buy' | 'sell';
+  price: string;
+  qty: string;
+  amount?: string;
+  cumExecQty: string;
+  avgPrice: string;
+  orderStatus: string;
+  timeInForce?: string;
+  posSide?: string;
+  reduceOnly?: string;
+  takeProfit?: string | null;
+  stopLoss?: string | null;
+  createdTime: string;
+}
+export async function getOpenOrders(): Promise<OpenOrder[]> {
+  const out: OpenOrder[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 10; i++) {
+    const d = await privateGet<{ list: OpenOrder[] | null; cursor?: string | null }>('/api/v3/trade/unfilled-orders', { limit: 100, cursor });
+    const list = d?.list ?? [];
+    out.push(...list);
+    if (list.length < 100 || !d.cursor) break;
+    cursor = d.cursor;
+  }
+  return out;
+}
+
+/**
+ * Historial de órdenes cerradas (ejecutadas o canceladas). category es obligatorio.
+ * startTime/endTime filtran por updatedTime (verificado con datos reales), o sea por fecha de cierre y no de creación.
+ */
+export interface HistoryOrder extends OpenOrder {
+  updatedTime: string;
+  cancelReason?: string | null;
+}
+export const getHistoryOrders = (p: { category: Category; startTime: number; endTime: number; cursor?: string }) =>
+  privateGet<{ list: HistoryOrder[] | null; cursor?: string | null }>('/api/v3/trade/history-orders', { ...p, limit: 100 });
+
+/** Órdenes estratégicas pendientes: TP/SL, trigger, OCO, trailing… (GET /api/v3/trade/unfilled-strategy-orders; category requerido). */
+export interface StrategyOrder {
+  orderId: string;
+  category: Category;
+  symbol: string;
+  qty: string;
+  side: 'buy' | 'sell';
+  posSide?: string;
+  status: string;
+  type: string;
+  createdTime: string;
+  takeProfit?: string | null;
+  stopLoss?: string | null;
+  tpLimitPrice?: string | null;
+  slLimitPrice?: string | null;
+  triggerPrice?: string | null;
+  triggerOrderPrice?: string | null;
+}
+export const getStrategyOrders = (category: Category) =>
+  privateGet<StrategyOrder[] | null>('/api/v3/trade/unfilled-strategy-orders', { category }).then((d) => d ?? []);

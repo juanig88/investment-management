@@ -229,10 +229,10 @@ function Detail({ r }: { r: SpotHolding }) {
     <div className="overflow-hidden rounded-lg border border-line bg-panel">
       <div className="flex flex-wrap gap-x-6 gap-y-1 border-b border-line px-4 py-2.5 text-xs text-muted">
         <span>
-          {t('realizedAvg')} <b className={`num ${tone(r.avg.realizedUsd)}`}>{usd(r.avg.realizedUsd, true)}</b>
+          {t('realizedAvg')} <b className={`num ${tone(r.avg.realizedUsd)}`}>{usd(r.avg.realizedUsd, true)}{r.avg.realizedPct != null && ` (${pct(r.avg.realizedPct)})`}</b>
         </span>
         <span>
-          {t('realizedFifo')} <b className={`num ${tone(r.fifo.realizedUsd)}`}>{usd(r.fifo.realizedUsd, true)}</b>
+          {t('realizedFifo')} <b className={`num ${tone(r.fifo.realizedUsd)}`}>{usd(r.fifo.realizedUsd, true)}{r.fifo.realizedPct != null && ` (${pct(r.fifo.realizedPct)})`}</b>
         </span>
         <span>
           {t('openCostAvg')} <b className="num text-text">{usd(r.avg.costUsd)}</b>

@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import type { Category, Fill, FundingRecord } from './bitget.js';
+import type { Category, Fill, FundingRecord, HistoryOrder } from './bitget.js';
 
 mkdirSync(path.dirname(config.dbPath), { recursive: true });
 
@@ -41,6 +41,27 @@ db.exec(`
     raw        TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_funding_ts ON funding_records(ts);
+  CREATE TABLE IF NOT EXISTS order_history (
+    order_id      TEXT PRIMARY KEY,
+    category      TEXT NOT NULL,
+    symbol        TEXT NOT NULL,
+    side          TEXT NOT NULL,
+    order_type    TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    cancel_reason TEXT,
+    price         REAL NOT NULL,
+    qty           REAL NOT NULL,
+    filled_qty    REAL NOT NULL,
+    avg_price     REAL NOT NULL,
+    created_time  INTEGER NOT NULL,
+    updated_time  INTEGER NOT NULL,
+    raw           TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_order_history_updated ON order_history(updated_time);
+  CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS sync_state (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -164,6 +185,91 @@ export function loadFundingTrades(): FundingRow[] {
        WHERE group_type IN ('transaction', 'ipo_prime') ORDER BY ts ASC, id ASC`,
     )
     .all() as unknown as FundingRow[];
+}
+
+// Si la orden ya está guardada, se actualiza solo con una versión más nueva (sin duplicar).
+const upsertOrder = db.prepare(`
+  INSERT INTO order_history (order_id, category, symbol, side, order_type, status, cancel_reason, price, qty, filled_qty, avg_price, created_time, updated_time, raw)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(order_id) DO UPDATE SET
+    status = excluded.status, cancel_reason = excluded.cancel_reason, price = excluded.price, qty = excluded.qty,
+    filled_qty = excluded.filled_qty, avg_price = excluded.avg_price, updated_time = excluded.updated_time, raw = excluded.raw
+  WHERE excluded.updated_time > order_history.updated_time
+`);
+
+/** Guarda órdenes cerradas; devuelve cuántas eran nuevas o cambiaron. */
+export function saveOrderHistory(list: HistoryOrder[], fallbackCategory: Category): number {
+  let changed = 0;
+  const n = (v: unknown) => Number(v) || 0;
+  db.exec('BEGIN');
+  try {
+    for (const o of list) {
+      const res = upsertOrder.run(
+        o.orderId,
+        o.category || fallbackCategory,
+        o.symbol,
+        o.side,
+        o.orderType,
+        o.orderStatus,
+        o.cancelReason || null,
+        n(o.price),
+        n(o.qty),
+        n(o.cumExecQty),
+        n(o.avgPrice),
+        n(o.createdTime),
+        n(o.updatedTime),
+        JSON.stringify(o),
+      );
+      changed += Number(res.changes);
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+  return changed;
+}
+
+export interface OrderHistoryRow {
+  order_id: string;
+  category: Category;
+  symbol: string;
+  side: 'buy' | 'sell';
+  order_type: string;
+  status: string;
+  cancel_reason: string | null;
+  price: number;
+  qty: number;
+  filled_qty: number;
+  avg_price: number;
+  created_time: number;
+  updated_time: number;
+}
+
+/** Órdenes cerradas, las más recientes primero. */
+export function loadOrderHistory(limit: number): OrderHistoryRow[] {
+  return db
+    .prepare(
+      `SELECT order_id, category, symbol, side, order_type, status, cancel_reason, price, qty, filled_qty, avg_price, created_time, updated_time
+       FROM order_history ORDER BY updated_time DESC, order_id DESC LIMIT ?`,
+    )
+    .all(limit) as unknown as OrderHistoryRow[];
+}
+
+/** Depósitos y retiros de Bitget (amount con signo: + entra, − sale). No incluye pases entre tus cuentas. */
+export function loadTransfers(): { coin: string; amount: number; ts: number }[] {
+  return db
+    .prepare(`SELECT coin, amount, ts FROM funding_records WHERE group_type IN ('deposit', 'withdraw') ORDER BY ts ASC, id ASC`)
+    .all() as unknown as { coin: string; amount: number; ts: number }[];
+}
+
+export function getSetting(key: string): string | undefined {
+  const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
+  return r?.value;
+}
+
+export function setSetting(key: string, value: string): void {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
 }
 
 export function getState(key: string): string | undefined {
